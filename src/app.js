@@ -268,7 +268,7 @@ function stageHTML() {
     }
     case 'menu': return full(`<h2>오늘의 게임</h2><div class="cards">${Object.entries(GAMES).map(([id, G], i) => { const l = S.log.filter(x => x.id === id).pop(); return `<div class="${l ? 'done' : ''}"><span>${i + 1}. ${G.title}</span><b>${l ? (l.b === l.w ? '무승부' : l.b > l.w ? '청팀 승' : '백팀 승') : G.final ? S.finalPts + '점' : '100점'}</b></div>`; }).join('')}</div>`);
     case 'score': return full(`<div class="sub">지금 점수는</div><h2>몇 대 몇?</h2>${board(S.pts.b, S.pts.w)}`);
-    case 'break': return full(`<h2>쉬는 시간</h2><div class="big clock">10:00</div>${board(S.pts.b, S.pts.w)}`);
+    case 'break': return full(`<div class="sub">쉬는 시간</div><div class="big clock" style="font-size:230px">10:00</div>${board(S.pts.b, S.pts.w)}`);
     case 'final': {
       if (S.fin < 2) return full(`<div class="sub">최종 점수는</div><h1 class="${S.fin ? 'boom' : ''}" style="font-size:340px">몇 대 몇!</h1>`);
       const w = S.pts.b === S.pts.w ? null : S.pts.b > S.pts.w ? 'b' : 'w';
