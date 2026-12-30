@@ -1,0 +1,435 @@
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const T = { b: '청팀', w: '백팀' }, other = t => t === 'b' ? 'w' : 'b';
+const KEY = 'orakgwan-v1';
+
+const GAMES = {
+  count: { title: '몇 명일까?', kind: 'count', rounds: 7,
+    rules: ['질문에 해당하는 사람이 우리 중 몇 명인지 팀끼리 상의', '두 팀이 숫자를 적어 동시에 공개', '해당하는 사람 손 들기! 더 가까운 팀이 1점'],
+    script: '몸풀기 게임입니다. 여기 있는 사람 모두가 정답이에요. 솔직하게 손 들어 주셔야 합니다!', prep: '스케치북 2권, 굵은 펜' },
+  unison: { title: '이구동성', kind: 'turn', sec: 90, turns: 4, pass: 2, squad: 4, sample: '테니스장',
+    rules: ['4명이 네 글자를 한 글자씩 맡기', '하나 둘 셋! 동시에 외치기', '나머지 팀원은 TV를 등지고 맞히기'],
+    script: '네 명이 동시에 한 글자씩 외칩니다. 맞히는 분들은 TV를 등지고 앉아 주세요. 돌아보면 무효!', prep: '없음' },
+  shout: { title: '고요 속의 외침', kind: 'turn', sec: 120, turns: 4, pass: 2, squad: 6, sample: '배고파 죽겠어',
+    rules: ['맞히는 사람은 헤드폰을 쓰고 TV를 등지기', '말하는 사람은 화면의 말을 그대로 크게 외치기', '맞히면 한 칸씩 이동! 말한 사람이 헤드폰을 쓴다'],
+    script: '드디어 고요 속의 외침! 설명은 안 되고, 화면에 나온 말만 외칩니다. 헤드폰 음량은 제가 먼저 확인할게요.', prep: '헤드폰, 음악 틀 휴대폰 (음량 먼저 확인)' },
+  mime: { title: '몸으로 말해요', kind: 'turn', sec: 150, turns: 4, pass: 1, squad: 6, hide: 5, sample: '권투',
+    rules: ['TV를 등지고 한 줄로 서기', '첫 사람만 5초 동안 보고, 몸짓으로 다음 사람에게', '마지막 사람이 정답 외치기! 소리 내면 무효'],
+    script: '말하지 말고 몸으로만! 어깨를 두드리면 그때 돌아봐 주세요. 단어는 5초 뒤에 사라집니다.', prep: '한 줄로 설 공간' },
+  bomb: { title: '시한폭탄', kind: 'bomb', rounds: 7,
+    rules: ['청팀 백팀 번갈아 둥글게 앉기', '주제에 맞는 답을 말하고 공 넘기기', '터질 때 공을 든 팀이 지고, 상대 팀이 1점'],
+    script: '언제 터질지는 저도 모릅니다. 답을 말해야 공을 넘길 수 있고, 이미 나온 답은 안 돼요. 공은 던지지 말고 건네 주세요!', prep: '말랑한 공 1개' },
+  quiz: { title: '우리끼리 퀴즈', kind: 'quiz', rounds: 11,
+    rules: ['정답을 알면 팀 이름을 먼저 외치기', '"청팀!" "백팀!" 빠른 팀이 답할 기회', '틀리면 상대 팀에게 기회가 넘어간다'],
+    script: '정답을 알면 팀 이름부터 크게 외쳐 주세요. 누가 빨랐는지는 사회자 마음입니다. 번복 없습니다!', prep: '없음 (문제 편집에서 우리끼리 문제 입력)' },
+  relay: { title: '결승 릴레이', kind: 'relay', final: true,
+    rules: ['팀당 6명, 두 팀이 동시에 출발', '앞사람이 성공해야 다음 사람 시작', '여섯 번째 사람까지 먼저 끝낸 팀이 승리'],
+    script: '대망의 결승입니다! 두 팀이 동시에 달립니다. 사회자 두 명이 한 팀씩 맡아 성공을 판정합니다.', prep: '팀별 종이컵 10개, 콩 5개, 젓가락, 접시 2개, 라켓, 공 2개, 바구니' }
+};
+const MISSIONS = ['종이컵 10개 피라미드 쌓기', '이 문장 틀리지 않고 읽기', '젓가락으로 콩 5개 옮기기', '라켓에 공 얹고 반환점 돌아오기', '테니스공 바구니에 넣기', '초성 문제 맞히기'];
+const POOLS = { us: '우리끼리 퀴즈 (사전 설문)', quiz: '일반 퀴즈', count: '몇 명일까?', unison: '이구동성 (네 글자만)', shout: '고요 속의 외침', mime: '몸으로 말해요', bomb: '시한폭탄 주제', tongue: '릴레이 발음 문장', relayword: '릴레이 초성', mission: '비밀 미션' };
+
+/* ---------- 상태와 저장 ---------- */
+const fresh = () => ({ screen: 'title', names: '', roster: { b: [], w: [] }, shown: 0, pts: { b: 0, w: 0 }, log: [], used: {}, custom: {}, cfg: {}, finalPts: 200, single: false, mute: false, pool: 'us', g: null, t: null });
+let S = fresh(), hist = [], tv = null, saveOk = true;
+try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) S = Object.assign(fresh(), o); } catch (e) {}
+if (S.t && S.t.end) { S.t.left = Math.min(S.t.left, S.t.total); S.t.end = null; }
+if (S.g && S.g.phase === 'burning') S.g.phase = 'topic';
+if (S.g && S.g.phase === 'tenrun') S.g.phase = 'ten';
+if (S.g && S.g.kind === 'relay' && S.g.start) { S.g.base = S.g.ms || 0; S.g.start = null; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { saveOk = false; } }
+
+const lines = p => (S.custom[p] ?? DATA[p]).split('\n').map(x => x.trim()).filter(Boolean);
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; };
+function draw(pool, filter) {
+  let all = lines(pool); if (filter) all = all.filter(filter);
+  if (!all.length) return '(문제가 없습니다)';
+  const used = S.used[pool] = S.used[pool] || [];
+  let left = all.filter(x => !used.includes(x));
+  if (!left.length) { S.used[pool] = used.filter(x => !all.includes(x)); left = all; }
+  const x = shuffle(left)[0]; S.used[pool].push(x); return x;
+}
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const chosung = (s, open = 0) => [...s].map((c, i) => { const n = c.charCodeAt(0) - 44032; return i < open || n < 0 || n > 11171 ? c : CHO[Math.floor(n / 588)]; }).join('');
+const cfg = (id, k) => S.cfg[id + k] ?? GAMES[id][k];
+
+/* ---------- 소리 ---------- */
+let ac;
+function tone(f, at, d, type = 'square', v = .12, f2) {
+  if (S.mute) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+    o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
+  } catch (e) {}
+}
+function noise(d, v = .6) {
+  if (S.mute) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const b = ac.createBuffer(1, ac.sampleRate * d, ac.sampleRate), a = b.getChannelData(0);
+    for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / a.length, 3);
+    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = v; s.connect(g).connect(ac.destination); s.start();
+  } catch (e) {}
+}
+const snd = {
+  ok() { tone(880, 0, .15); tone(1320, .12, .35); }, no() { tone(180, 0, .5, 'sawtooth', .16); },
+  tick() { tone(1100, 0, .05, 'square', .07); }, go() { tone(523, 0, .12); tone(784, .13, .3); },
+  end() { tone(220, 0, .9, 'sawtooth', .2); tone(233, 0, .9, 'sawtooth', .2); },
+  boom() { noise(1.6); tone(140, 0, 1.2, 'sine', .7, 30); },
+  drum() { for (let i = 0; i < 40; i++) tone(95 + i % 2 * 12, i * .06, .07, 'triangle', .1 + i * .006); },
+  fan() { [523, 523, 523, 698, 880, 784, 880, 1047].forEach((f, i) => tone(f, [0, .13, .26, .4, .65, .9, 1.03, 1.2][i], i === 7 ? 1 : .22, 'square', .11)); }
+};
+
+/* ---------- 타이머 ---------- */
+const left = () => !S.t ? 0 : S.t.end ? Math.max(0, S.t.end - Date.now()) : S.t.left;
+const setT = (sec, run) => S.t = { total: sec * 1000, left: sec * 1000, end: run ? Date.now() + sec * 1000 : null };
+function pauseT(p) { if (!S.t) return; if (p && S.t.end) { S.t.left = left(); S.t.end = null; } else if (!p && !S.t.end) S.t.end = Date.now() + S.t.left; }
+const relayMs = g => (g.base || 0) + (g.start ? Date.now() - g.start : 0);
+const mmss = ms => { const s = Math.ceil(ms / 1000); return s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : String(s); };
+let bomb = null, lastSec = -1;
+function paint() {
+  const g = S.g, L = left(), docs = [document]; if (tvOpen()) docs.push(tv.document);
+  const rt = g && g.kind === 'relay' ? (relayMs(g) / 1000).toFixed(1) : '';
+  docs.forEach(d => {
+    d.querySelectorAll('.clock').forEach(e => { e.textContent = mmss(L); e.classList.toggle('low', L <= 10000); });
+    d.querySelectorAll('.bar').forEach(e => e.style.width = (S.t ? L / S.t.total * 100 : 0) + '%');
+    d.querySelectorAll('.rt').forEach(e => e.textContent = rt);
+  });
+}
+setInterval(() => {
+  const g = S.g;
+  if (S.t && S.t.end) {
+    const L = left(), s = Math.ceil(L / 1000);
+    if (s !== lastSec) { lastSec = s; if (s <= 10 && s > 0 && S.screen === 'game') snd.tick(); }
+    if (L <= 0) { S.t.end = null; S.t.left = 0; snd.end(); if (S.screen === 'game' && g && g.phase === 'play') g.phase = 'end'; render(); }
+  }
+  if (g && g.shown && !g.sample && Date.now() > g.until) { g.shown = false; render(); }
+  if (g && g.phase === 'burning' && S.screen === 'game') {
+    if (!bomb) { g.phase = 'topic'; render(); }
+    else {
+      const n = Date.now();
+      if (n >= bomb.end) { bomb = null; g.phase = 'boom'; snd.boom(); render(); }
+      else if (n >= bomb.next) { snd.tick(); bomb.next = n + 900 - 680 * (n - bomb.start) / (bomb.end - bomb.start); }
+    }
+  }
+  paint();
+}, 50);
+
+/* ---------- 게임 진행 ---------- */
+const snap = () => { const c = JSON.parse(JSON.stringify(S)); if (c.t) { c.t.left = left(); c.t.end = null; } hist.push(c); if (hist.length > 60) hist.shift(); };
+function undo() {
+  const p = hist.pop(); if (!p) return;
+  const keep = S.g && p.g && S.g.id === p.g.id && S.g.phase === 'play' && p.g.phase === 'play' && S.g.turn === p.g.turn ? S.t : null;
+  const run = S.g && p.g && S.g.kind === 'relay' && p.g.kind === 'relay' ? { start: S.g.start, base: S.g.base } : null;
+  const back = { single: S.single, mute: S.mute, custom: S.custom, names: S.names };
+  bomb = null; S = Object.assign(p, back); if (keep) S.t = keep;
+  if (S.g && S.g.phase === 'burning') S.g.phase = 'topic';
+  if (S.g && S.g.kind === 'relay' && S.g.phase === 'run' && run) {
+    if (run.start) Object.assign(S.g, run); else { S.g.base = run.base; S.g.start = Date.now(); }
+  }
+  if (S.g && S.g.phase === 'tenrun') S.g.phase = 'ten';
+  render();
+}
+function startGame(id) {
+  const G = GAMES[id];
+  S.g = { id, kind: G.kind, phase: 'intro', raw: { b: 0, w: 0 }, turn: 0, round: 0, first: Object.keys(GAMES).indexOf(id) % 2 ? 'b' : 'w' };
+  S.t = null; bomb = null; S.screen = 'game';
+}
+// 청-백-백-청 순서로 공평하게
+const turnTeam = g => [g.first, other(g.first), other(g.first), g.first][g.turn % 4];
+const nth = g => Math.floor(g.turn / 2);
+function squad(g, t, n) {
+  const r = S.roster[t], k = GAMES[g.id].squad; if (!r.length) return [];
+  if (g.id === 'relay') return r.slice(-6);
+  if (g.id === 'unison') return [0, 1, 2, 3].map(i => r[(n * 4 + i) % r.length]).slice(0, Math.min(k, r.length));
+  const h = Math.ceil(r.length / 2), odd = r.filter((_, i) => i % 2 === n % 2), half = n % 2 ? r.slice(h) : r.slice(0, h);
+  return g.id === 'mime' ? odd : half;
+}
+function nextWord(g) {
+  g.word = draw(g.id, g.id === 'unison' ? x => [...x].length === 4 : null); g.wordNo = (g.wordNo || 0) + 1;
+  if (GAMES[g.id].hide) { g.shown = true; g.until = Date.now() + GAMES[g.id].hide * 1000; }
+}
+function newRound(g) {
+  if (g.kind === 'count') { g.q = draw('count'); g.gb = g.gw = g.real = ''; g.phase = 'ask'; }
+  if (g.kind === 'bomb') { g.q = draw('bomb'); g.phase = 'topic'; }
+  if (g.kind === 'quiz') {
+    const us = lines('us').filter(x => x.includes('|') && !(S.used.us || []).includes(x));
+    if (us.length) { const p = draw('us').split('|').map(x => x.trim()); g.item = { c: '우리끼리', q: p[0], a: p[1] }; }
+    else { const p = draw('quiz').split('|').map(x => x.trim()); g.item = { c: p[0], q: p[1] || '', a: p[2] || '' }; }
+    g.open = 0; g.phase = 'q'; g.who = null;
+  }
+}
+const roundOver = g => { g.round++; if (g.round >= cfg(g.id, 'rounds')) { g.phase = 'result'; snd.fan(); } else newRound(g); };
+const winner = g => g.raw.b === g.raw.w ? null : g.raw.b > g.raw.w ? 'b' : 'w';
+const value = g => GAMES[g.id].final ? S.finalPts : 100;
+
+const ACT = {
+  go(s) { pauseT(true); if (S.g && S.g.phase === 'burning') { bomb = null; S.g.phase = 'topic'; } S.screen = s; if (s === 'final') { S.fin = 0; } if (s === 'break') { setT(600, true); } if (s === 'ten') { S.g = { id: 'ten', kind: 'ten', phase: 'ten', raw: { b: 0, w: 0 } }; } },
+  game(id) { startGame(id); }, resume() { S.screen = 'game'; },
+  cfg(a) { const [id, k, d, min] = a.split(','); S.cfg[id + k] = Math.max(+min, cfg(id, k) + +d); },
+  sample() { S.g.sample = !S.g.sample; },
+  next() {
+    const g = S.g; if (!g) return;
+    if (g.phase === 'intro') {
+      g.sample = false;
+      if (g.kind === 'turn') g.phase = 'ready';
+      else if (g.kind === 'relay') { const a = shuffle(lines('tongue')), b = shuffle(lines('relayword')).map(x => x.split('|').map(y => y.trim())); g.phase = 'ready'; g.pos = { b: 0, w: 0 }; g.tw = { b: a[0], w: a[1] || a[0] }; g.cw = { b: b[0], w: b[1] || b[0] }; g.base = 0; }
+      else newRound(g);
+    } else if (g.phase === 'ready') {
+      snd.go();
+      if (g.kind === 'relay') { g.phase = 'run'; g.start = Date.now(); }
+      else { g.phase = 'play'; g.got = []; g.skip = []; g.pass = cfg(g.id, 'pass'); setT(cfg(g.id, 'sec'), true); nextWord(g); }
+    } else if (g.phase === 'play') ACT.ok();
+    else if (g.phase === 'end') { g.turn++; S.t = null; if (g.turn >= cfg(g.id, 'turns')) { g.phase = 'result'; snd.fan(); } else g.phase = 'ready'; }
+    else if (g.phase === 'ask') { if (g.gb === '' || g.gw === '') return toast('두 팀의 예상 숫자를 입력하세요'); g.phase = 'guess'; snd.go(); }
+    else if (g.phase === 'guess') {
+      if (g.real === '') return toast('손 든 사람 수를 입력하세요');
+      const b = Math.abs(g.gb - g.real), w = Math.abs(g.gw - g.real); if (b <= w) g.raw.b++; if (w <= b) g.raw.w++;
+      g.win = b === w ? null : b < w ? 'b' : 'w'; g.phase = 'real'; snd.ok();
+    } else if (g.phase === 'real' || g.phase === 'boomed' || g.phase === 'a') roundOver(g);
+    else if (g.phase === 'topic') { g.phase = 'burning'; const n = Date.now(); bomb = { start: n, next: n, end: n + 35000 + Math.random() * 45000 }; }
+    else if (g.phase === 'result') ACT.apply();
+  },
+  ok() { const g = S.g; if (g.phase !== 'play') return; if (!S.t.end) return toast('일시정지 중입니다. P를 눌러 계속하세요'); g.raw[turnTeam(g)]++; g.got.push(g.word); snd.ok(); nextWord(g); },
+  pass() { const g = S.g; if (g.phase !== 'play' || !S.t.end) return; if (g.pass < 1) return toast('통과를 다 썼습니다'); g.pass--; g.skip.push(g.word); snd.no(); nextWord(g); },
+  fix(n) { const g = S.g, t = turnTeam(g); g.raw[t] = Math.max(0, g.raw[t] + +n); },
+  peek() { const g = S.g; g.shown = true; g.until = Date.now() + 3000; },
+  pause() { if (S.t) pauseT(!!S.t.end); },
+  stop() { if (S.g.phase === 'play') { pauseT(true); S.g.phase = 'end'; } },
+  held(t) { const g = S.g; g.raw[other(t)]++; g.win = other(t); g.phase = 'boomed'; snd.ok(); },
+  cancelBomb() { bomb = null; S.g.phase = 'topic'; },
+  skipQ() { newRound(S.g); },
+  quiz(t) { const g = S.g; if (g.phase !== 'q') return; if (t) { g.raw[t]++; g.who = t; snd.ok(); } else { g.who = null; snd.no(); } g.phase = 'a'; },
+  open() { S.g.open++; },
+  step(t) {
+    const g = S.g; if (g.phase !== 'run') return;
+    if (++g.pos[t] >= 6) { g.base = relayMs(g); g.start = null; g.raw = { b: g.pos.b, w: g.pos.w }; g.phase = 'result'; snd.fan(); } else snd.ok();
+  },
+  relayStop() { const g = S.g; g.base = relayMs(g); g.start = null; g.raw = { b: g.pos.b, w: g.pos.w }; g.phase = 'result'; snd.end(); },
+  apply() {
+    const g = S.g; if (!g.applied) { const w = winner(g), v = value(g), b = w ? (w === 'b' ? v : 0) : v / 2, p = { b, w: v - b }; S.pts.b += p.b; S.pts.w += p.w; S.log.push({ id: g.id, ...p }); g.applied = true; }
+    S.screen = 'score'; snd.fan();
+  },
+  adj(a) { const [t, n] = a.split(','); S.pts[t] += +n; },
+  comeback() { S.finalPts = Math.max(100, Math.abs(S.pts.b - S.pts.w) + 50); },
+  fpts(n) { S.finalPts = Math.max(50, S.finalPts + +n); },
+  reveal() { if (S.fin === 0) { S.fin = 1; snd.drum(); setTimeout(() => { if (S.screen === 'final' && S.fin === 1) { S.fin = 2; snd.fan(); render(); } }, 2500); } },
+  tenGo() { S.g = { id: 'ten', kind: 'ten', phase: 'tenrun', at: Date.now(), raw: { b: 0, w: 0 } }; snd.go(); },
+  tenHit(t) { const g = S.g; if (g.phase !== 'tenrun' || g['h' + t]) return; g['h' + t] = (Date.now() - g.at) / 1000; snd.tick(); if (g.hb && g.hw) g.phase = 'tenend'; },
+  drawTeams() {
+    const p = S.names.split('\n').map(x => x.trim()).filter(Boolean).map(x => { const m = x.match(/^(.*?)[\s,]+(남|여)$/); return m ? { n: m[1], g: m[2] } : { n: x, g: '' }; });
+    if (p.length < 2) return toast('이름을 두 명 이상 입력하세요');
+    const o = [...shuffle(p.filter(x => x.g === '여')), ...shuffle(p.filter(x => x.g === '남')), ...shuffle(p.filter(x => !x.g))], r = { b: [], w: [] }, f = Math.random() < .5 ? 'b' : 'w';
+    o.forEach((x, i) => r[i % 2 ? other(f) : f].push(x.n));
+    S.roster = { b: shuffle(r.b), w: shuffle(r.w) }; S.shown = 0; snd.go();
+  },
+  show1() { const n = S.roster.b.length + S.roster.w.length; if (S.shown < n) { S.shown++; snd.ok(); if (S.shown === n) snd.fan(); } },
+  showAll() { S.shown = 999; snd.fan(); },
+  move(a) { const [t, i] = a.split(','); S.roster[other(t)].push(S.roster[t].splice(+i, 1)[0]); },
+  pool(p) { S.pool = p; },
+  resetPool() { if (confirm('이 목록을 처음 문제로 되돌릴까요? 직접 고친 내용은 사라집니다.')) delete S.custom[S.pool]; },
+  mute() { S.mute = !S.mute; }, single() { S.single = !S.single; },
+  resetScore() { if (confirm('점수와 진행 기록, 나온 문제 기록을 지울까요? 팀 명단과 고친 문제는 남습니다.')) { S.pts = { b: 0, w: 0 }; S.log = []; S.used = {}; S.g = null; S.t = null; S.finalPts = 200; } }
+};
+const NOSNAP = ['pause', 'mute', 'single', 'pool', 'cfg', 'sample', 'resetPool'];
+function act(name, arg) {
+  document.activeElement && document.activeElement.tagName === 'BUTTON' && document.activeElement.blur();
+  if (name === 'undo') return undo();
+  if (!NOSNAP.includes(name)) snap();
+  const before = NOSNAP.includes(name) ? null : JSON.stringify(S);
+  ACT[name](arg);
+  if (before && before === JSON.stringify(S)) hist.pop();
+  render();
+}
+function toast(m) { const e = document.createElement('div'); e.textContent = m; e.setAttribute('role', 'status'); e.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#dcf53c;color:#1d1512;padding:14px 24px;border-radius:8px;font-weight:700;z-index:9'; document.body.append(e); setTimeout(() => e.remove(), 2200); }
+
+/* ---------- TV 화면 ---------- */
+const tag = t => `<span class="tag ${t}">${T[t]}</span>`;
+const board = (b, w) => `<div class="board"><div class="name b">청팀</div><div class="num">${b}</div><div class="name w">백팀</div><div class="num">${w}</div></div>`;
+const wsize = s => s.length > 12 ? 's' : s.length > 7 ? 'm' : '';
+const confetti = () => '<div class="confetti">' + Array.from({ length: 40 }, (_, i) => `<i style="left:${(i * 47) % 100}%;background:${['#dcf53c', '#1f5fd6', '#fffaf0'][i % 3]};animation-duration:${2.5 + i % 7 * .4}s;animation-delay:-${i % 11 * .35}s"></i>`).join('') + '</div>';
+const topbar = (l, m, r) => `<div class="top"><span>${l}</span><span class="mid">${m}</span><span>${r}</span></div>`;
+const rawbar = (g, m) => topbar(`청팀 ${g.raw.b}`, m, `백팀 ${g.raw.w}`);
+const full = (h, c = '') => `<div class="full ${c}">${h}</div>`;
+const tiles = w => `<div class="tiles pop">${[...w].map((c, i) => `<div>${esc(c)}<i>${i + 1}번</i></div>`).join('')}</div>`;
+const wordView = (id, w) => id === 'unison' ? tiles(w) : `<div class="word ${wsize(w)} pop">${esc(w)}</div>`;
+
+function stageHTML() {
+  const g = S.g;
+  switch (S.screen) {
+    case 'draw': {
+      const { b, w } = S.roster, n = Math.max(b.length, w.length), sh = { b: [], w: [] }; let k = 0, last = '';
+      for (let i = 0; i < n; i++) for (const t of ['b', 'w']) if (S.roster[t][i] !== undefined && k < S.shown) { sh[t].push(S.roster[t][i]); last = t; k++; }
+      if (!b.length) return full(`<h2>팀 뽑기</h2><div class="txt">나는 청팀일까, 백팀일까?</div>`);
+      return full(`<div class="duo">${['b', 'w'].map(t => `<div class="${t}"><div style="font-size:110px;line-height:1.1">${T[t]}</div><div class="names" style="min-height:560px;align-content:start">${sh[t].map((x, i) => `<span class="${S.shown < 900 && t === last && i === sh[t].length - 1 ? 'new' : ''}">${esc(x)}</span>`).join('')}</div></div>`).join('')}</div>`);
+    }
+    case 'menu': return full(`<h2>오늘의 게임</h2><div class="cards">${Object.entries(GAMES).map(([id, G], i) => { const l = S.log.filter(x => x.id === id).pop(); return `<div class="${l ? 'done' : ''}"><span>${i + 1}. ${G.title}</span><b>${l ? (l.b === l.w ? '무승부' : l.b > l.w ? '청팀 승' : '백팀 승') : G.final ? S.finalPts + '점' : '100점'}</b></div>`; }).join('')}</div>`);
+    case 'score': return full(`<div class="sub">지금 점수는</div><h2>몇 대 몇?</h2>${board(S.pts.b, S.pts.w)}`);
+    case 'break': return full(`<h2>쉬는 시간</h2><div class="big clock">10:00</div>${board(S.pts.b, S.pts.w)}`);
+    case 'final': {
+      if (S.fin < 2) return full(`<div class="sub">최종 점수는</div><h1 class="${S.fin ? 'boom' : ''}" style="font-size:340px">몇 대 몇!</h1>`);
+      const w = S.pts.b === S.pts.w ? null : S.pts.b > S.pts.w ? 'b' : 'w';
+      return confetti() + full(`${w ? `<div class="vs">${tag(w)}<h2>우승!</h2></div>` : '<h2>동점!</h2>'}${board(S.pts.b, S.pts.w)}`);
+    }
+    case 'ten': {
+      if (g.phase === 'ten') return full(`<h2>10초를 맞혀라</h2><div class="txt">대표 1명씩 눈을 감고, 정확히 10초라고 생각할 때 "스톱!"</div>`);
+      if (g.phase === 'tenrun') return full(`<div class="shh">마음속으로<br>세는 중</div><div class="vs">${['b', 'w'].map(t => g['h' + t] ? tag(t) + '<span class="txt">스톱!</span>' : '').join('')}</div>`);
+      const db = Math.abs(g.hb - 10), dw = Math.abs(g.hw - 10);
+      return confetti() + full(`${board(g.hb.toFixed(2), g.hw.toFixed(2))}<h2>${db === dw ? '무승부!' : T[db < dw ? 'b' : 'w'] + ' 승리!'}</h2>`);
+    }
+    case 'game': if (g && GAMES[g.id]) return gameHTML(g);
+  }
+  return full(`<div class="sub">테니스 동호회 1박 2일</div><h1>우당탕 오락관</h1><div class="vs">${tag('b')}<span class="txt">대</span>${tag('w')}</div>`);
+}
+function gameHTML(g) {
+  const G = GAMES[g.id], tt = turnTeam(g);
+  if (g.phase === 'intro') {
+    if (g.sample) return topbar(G.title, '연습 문제', '') + full(wordView(g.id, G.sample), 'under');
+    return full(`<h2>${G.title}</h2><ul class="rules">${G.rules.map(r => `<li>${r}</li>`).join('')}</ul>`);
+  }
+  if (g.phase === 'result') {
+    const w = winner(g), rel = g.kind === 'relay';
+    return confetti() + full(`<div class="vs">${w ? tag(w) + '<h2>승리!</h2>' : '<h2>무승부!</h2>'}</div><div class="sub">${G.title}${rel ? ` · <span class="rt"></span>초` : ''}</div>${board(g.raw.b, g.raw.w)}`);
+  }
+  if (g.kind === 'turn') {
+    if (g.phase === 'ready') { const q = squad(g, tt, nth(g)); return rawbar(g, `${g.turn + 1} / ${cfg(g.id, 'turns')}번째`) + full(`<div class="vs">${tag(tt)}<h2>준비!</h2></div>${q.length ? `<div class="txt">${g.id === 'unison' ? '외치는 사람: ' : ''}${q.map(esc).join(' · ')}</div>` : `<div class="txt">${nth(g) + 1}조 앞으로!</div>`}`, 'under'); }
+    if (g.phase === 'end') return rawbar(g, G.title) + full(`<div class="vs">${tag(tt)}<h2>${g.got.length}개 성공</h2></div><div class="txt">${g.got.map(esc).join(' · ') || '다음엔 할 수 있다!'}</div>`, 'under');
+    const hid = G.hide && !g.shown;
+    return topbar(`${T[tt]} ${g.got.length}개`, `<span class="clock"></span>`, `통과 ${g.pass}번 남음`) + full(hid ? '<div class="shh">쉿! 몸으로 전달 중</div>' : wordView(g.id, g.word), 'under') + '<div class="barwrap"><div class="bar"></div></div>';
+  }
+  const rd = `${g.round + 1} / ${cfg(g.id, 'rounds')}`;
+  if (g.kind === 'count') return rawbar(g, rd) + full(`<div class="word s" style="font-size:${g.phase === 'ask' ? 130 : 84}px">${esc(g.q)}</div>` + (g.phase === 'ask' ? '<div class="sub">팀끼리 상의해서 숫자를 적어 주세요</div>' :
+    `<div class="duo" style="width:1200px">${['b', 'w'].map(t => `<div class="${t}">${T[t]} 예상<div class="big">${esc(g['g' + t])}</div></div>`).join('')}</div><div class="sub" style="font-size:90px">${g.phase === 'guess' ? '해당하는 사람, 손 들어 주세요!' : `정답 ${esc(g.real)}명 · ${g.win ? T[g.win] + ' 1점' : '두 팀 모두 1점'}`}</div>`), 'under');
+  if (g.kind === 'bomb') {
+    if (g.phase === 'boom') return `<div class="full boom"><h1>펑!</h1><div class="txt">공을 들고 있는 사람은 누구?</div></div>`;
+    if (g.phase === 'boomed') return rawbar(g, rd) + full(`<div class="vs">${tag(g.win)}<h2>1점!</h2></div>`, 'under');
+    return rawbar(g, rd) + full(`<div class="bombwrap"><div class="fuse"></div>${g.phase === 'burning' ? '<div class="spark"></div>' : ''}<div class="bomb" ${g.phase === 'topic' ? 'style="animation:none"' : ''}></div></div><div class="word s">${esc(g.q)}</div>`, 'under');
+  }
+  if (g.kind === 'quiz') {
+    const it = g.item, ch = it.c.startsWith('초성'), q = ch ? chosung(it.a, g.open) : it.q;
+    return rawbar(g, `${esc(it.c)}  ${rd}`) + full(`<div class="word ${ch && q.length < 8 ? '' : q.length > 26 ? 's' : 'm'}" style="${ch ? '' : 'font-size:' + (q.length > 40 ? 84 : 110) + 'px;line-height:1.3'}">${esc(q)}</div>${g.phase === 'a' ? `<div class="sub pop" style="font-size:130px">${esc(it.a)}</div>${g.who ? `<div class="vs">${tag(g.who)}<span class="txt">1점!</span></div>` : ''}` : ''}`, 'under');
+  }
+  if (g.kind === 'relay') {
+    return topbar('결승 릴레이', `<span class="rt" style="font-size:110px">0.0</span>`, S.finalPts + '점') + full(`<div class="duo">${['b', 'w'].map(t => { const q = squad(g, t); return `<div class="lane ${t}"><div style="font-size:80px;line-height:1">${T[t]}</div><ol>${MISSIONS.map((m, i) => { const on = i === g.pos[t] && g.phase === 'run'; return `<li class="${g.phase === 'ready' ? 'rd ' : ''}${i < g.pos[t] ? 'ok' : on ? 'on' : ''}" >${i + 1}. ${m}${g.phase === 'ready' && q[i] ? `<em>${esc(q[i])}</em>` : ''}${on && i === 1 ? `<small>${esc(g.tw[t])}</small>` : on && i === 5 ? `<small>${esc(g.cw[t][0])}: ${chosung(g.cw[t][1])}</small>` : ''}</li>`; }).join('')}</ol></div>`; }).join('')}</div>`, 'under');
+  }
+  return '';
+}
+
+/* ---------- 사회자 조작 ---------- */
+const B = (l, a, arg = '', c = '', k = '') => `<button class="${c}" onclick="act('${a}','${arg}')">${l}${k ? `<kbd>${k}</kbd>` : ''}</button>`;
+const step = (l, id, k, d, min) => `<div class="row mconly"><span style="flex:1">${l}: <b>${cfg(id, k)}</b></span>${B('−', 'cfg', [id, k, -d, min])}${B('+', 'cfg', [id, k, d, min])}</div>`;
+const ans = (a, s) => `<div class="ans mconly"><small>${s}</small>${esc(a)}</div>`;
+const num = (k, l) => `<label class="row">${l}<input class="n" type="number" min="0" inputmode="numeric" value="${esc(S.g[k])}" oninput="S.g['${k}']=this.value===''?'':Math.max(0,+this.value);save()"></label>`;
+function panelHTML() {
+  const g = S.g;
+  switch (S.screen) {
+    case 'title': return `<h3>시작하기</h3><p class="mconly">1. 노트북 화면 설정을 "확장"으로 바꾸고 <b>TV 화면 열기</b>를 누르세요.<br>2. 새로 열린 창을 TV로 끌어다 놓고, 그 창을 한 번 클릭하면 전체 화면이 됩니다.<br>3. TV가 안 되면 <b>한 화면 모드</b>를 켜고 노트북 하나로 진행하세요.</p><div class="row">${B('소리 확인', 'sound')}${B('팀 뽑기로', 'go', 'draw', 'go')}</div>`;
+    case 'draw': return `<h3>팀 뽑기</h3><p class="hint">한 줄에 한 명씩. 이름 뒤에 남/여를 붙이면 성비를 맞춥니다. 예: 김테니 여<br>사회자는 빼고 적으세요. 이름은 이 노트북에만 저장됩니다.</p><textarea oninput="S.names=this.value;save();$('#cnt').textContent=this.value.split('\\n').filter(x=>x.trim()).length" placeholder="김테니 여&#10;박라켓 남">${esc(S.names)}</textarea><p><b id="cnt">${S.names.split('\n').filter(x => x.trim()).length}</b>명</p>
+      <div class="row">${B(S.roster.b.length ? '다시 섞기' : '팀 섞기', 'drawTeams', '', 'lg')}</div>${S.roster.b.length ? `<div class="row">${B('한 명 공개', 'show1', '', 'go', 'Space')}${B('모두 공개', 'showAll', '', 'lg')}</div>${S.shown < S.roster.b.length + S.roster.w.length ? '' : `<p class="hint">이름을 누르면 상대 팀으로 옮깁니다. (${S.roster.b.length} 대 ${S.roster.w.length})</p>`}${S.shown < S.roster.b.length + S.roster.w.length ? '' : ['b', 'w'].map(t => `<div class="row">${S.roster[t].map((n, i) => `<button style="flex:none" class="t${t}" onclick="act('move','${t},${i}')">${esc(n)}</button>`).join('')}</div>`).join('')}` : ''}`;
+    case 'menu': return `<h3>게임 고르기</h3><table>${Object.entries(GAMES).map(([id, G], i) => `<tr><td>${B(`${i + 1}. ${G.title}${S.log.some(x => x.id === id) ? ' (완료)' : ''}`, 'game', id, 'lg')}</td></tr>`).join('')}</table>
+      <div class="mconly"><p>결승 배점: <b>${S.finalPts}점</b> · 현재 점수 차 ${Math.abs(S.pts.b - S.pts.w)}점</p><div class="row">${B('−50', 'fpts', -50)}${B('+50', 'fpts', 50)}${B('역전 가능하게', 'comeback')}</div></div>${g && GAMES[g.id] && !g.applied ? B(`${GAMES[g.id].title} 이어하기`, 'resume') : ''}${B('비밀 미션 쪽지 인쇄', 'printM', '', 'mconly')}${B('10초 맞히기 (동점일 때)', 'go', 'ten')}`;
+    case 'score': return `<h3>점수판</h3><div class="row">${B('다음 게임 고르기', 'go', 'menu', 'go', 'Space')}</div><div class="row">${B('쉬는 시간 10분', 'go', 'break')}${B('최종 발표', 'go', 'final')}</div><table class="mconly">${S.log.map(l => `<tr><td>${GAMES[l.id].title}</td><td>청 ${l.b}</td><td>백 ${l.w}</td></tr>`).join('')}</table>`;
+    case 'break': return `<h3>쉬는 시간</h3><div class="row">${B('일시정지 / 계속', 'pause', '', 'lg', 'P')}${B('게임 목록으로', 'go', 'menu', 'go', 'Space')}</div>`;
+    case 'final': return `<h3>최종 발표</h3>${S.fin === 0 ? B('두구두구 발표!', 'reveal', '', 'go', 'Space') : ''}${S.fin === 2 && S.pts.b === S.pts.w ? B('10초 맞히기로 결판', 'go', 'ten', 'go') : ''}`;
+    case 'ten': return `<h3>10초 맞히기</h3><p class="mconly">두 대표가 눈을 감고 "스톱!"을 외치면 그 팀 버튼을 누르세요.</p>${g.phase === 'tenrun' ? `<div class="row">${B('청팀 스톱', 'tenHit', 'b', 'lg tb', 'F')}${B('백팀 스톱', 'tenHit', 'w', 'lg tw', 'J')}</div>` : B(g.phase === 'ten' ? '시작' : '다시 하기', 'tenGo', '', 'go', 'Space')}${g.phase === 'tenend' ? B('점수판으로', 'go', 'score') : ''}`;
+    case 'edit': return `<h3>문제 편집</h3><div class="row">${Object.entries(POOLS).map(([k, l]) => `<button style="flex:none;${S.pool === k ? 'background:#b9482b' : ''}" onclick="act('pool','${k}')">${l}</button>`).join('')}</div>
+      <p class="hint">한 줄에 한 문제. 바로 저장됩니다.${S.pool === 'us' ? '<br><b>문제 | 정답</b> 형식. 예: 어릴 때 꿈이 우주비행사였던 사람은? | 김테니<br>여기 적은 문제가 퀴즈에서 먼저 나옵니다. 본인이 공개해도 된다고 한 내용만 넣으세요.' : S.pool === 'quiz' ? '<br><b>분류 | 문제 | 정답</b> 형식. 분류가 "초성"으로 시작하면 문제 칸을 비워 두세요.' : S.pool === 'relayword' ? '<br><b>분류 | 정답</b> 형식' : ''}</p>
+      <textarea style="flex:1" oninput="S.custom[S.pool]=this.value;save()">${esc(S.custom[S.pool] ?? DATA[S.pool])}</textarea><div class="row">${B('처음 문제로 되돌리기', 'resetPool')}</div>
+      <div class="row">${B('문제와 명단 내보내기', 'exportF')}${B('가져오기', 'importF')}</div>${B('점수와 진행 기록 초기화', 'resetScore')}`;
+    case 'game': if (g && GAMES[g.id]) return gamePanel(g);
+  }
+  return '';
+}
+function gamePanel(g) {
+  const G = GAMES[g.id], h = `<h3>${G.title}</h3>`, N = (l, extra = '') => `<div class="row">${B(l, 'next', '', 'go', 'Space')}</div>${extra}`;
+  if (g.phase === 'intro') return h + N('시작하기', (G.sample ? B('연습 문제 보이기 / 숨기기', 'sample', '', 'lg') : '') + `<p class="mconly">준비물: ${G.prep}</p>` + (G.sec ? step('제한 시간(초)', g.id, 'sec', 10, 20) + step('총 차례 수', g.id, 'turns', 2, 2) + step('통과 횟수', g.id, 'pass', 1, 0) : '') + (G.rounds ? step('문제 수', g.id, 'rounds', 1, 1) : ''));
+  if (g.phase === 'result') return h + (g.applied ? B('점수판으로', 'go', 'score', 'go') : N(`${value(g)}점 반영하고 점수판 보기`));
+  if (g.phase === 'ready') return h + N(g.kind === 'relay' ? '두 팀 동시 출발!' : `${T[turnTeam(g)]} 시작`, g.kind === 'relay' ? relayAns(g) : '');
+  if (g.phase === 'play') return h + ans(g.word, '지금 문제') + `<div class="row">${B('정답!', 'ok', '', 'go', 'Space')}${B(`통과 (${g.pass})`, 'pass', '', 'lg', 'X')}</div><div class="row">${G.hide ? B('3초 다시 보기', 'peek', '', '', 'V') : ''}${B(S.t.end ? '일시정지' : '계속', 'pause', '', '', 'P')}${B('차례 끝내기', 'stop')}</div>`;
+  if (g.phase === 'end') return h + N('다음', `<div class="row">${B('1개 빼기', 'fix', -1)}${B('1개 더하기', 'fix', 1)}</div><p class="mconly">통과한 문제: ${g.skip.map(esc).join(', ') || '없음'}</p>`);
+  if (g.phase === 'ask') return h + `<div class="row">${num('gb', '청팀 예상')}${num('gw', '백팀 예상')}</div>` + N('예상 공개', B('질문 바꾸기', 'skipQ'));
+  if (g.phase === 'guess') return h + `<div class="row">${num('real', '손 든 사람 수')}</div>` + N('정답 확정');
+  if (g.phase === 'topic') return h + ans(g.q, '주제') + N('폭탄 점화', B('주제 바꾸기', 'skipQ'));
+  if (g.phase === 'burning') return h + ans(g.q, '주제') + `<p class="mconly">35~80초 사이에 터집니다. 같은 답이 나오면 다시 말하게 하세요.</p>` + B('멈추고 다시', 'cancelBomb');
+  if (g.phase === 'boom') return h + `<p>공을 들고 있던 팀은?</p><div class="row">${B('청팀', 'held', 'b', 'lg tb', 'F')}${B('백팀', 'held', 'w', 'lg tw', 'J')}</div>`;
+  if (g.phase === 'q') return h + ans(g.item.a, '정답') + `<div class="row">${B('청팀 정답', 'quiz', 'b', 'lg tb', 'F')}${B('백팀 정답', 'quiz', 'w', 'lg tw', 'J')}</div><div class="row">${g.item.c.startsWith('초성') && g.open < g.item.a.length - 1 ? B('한 글자 힌트', 'open', '', '', 'V') : ''}${B('아무도 못 맞힘', 'quiz', '', '', 'X')}${B('문제 바꾸기', 'skipQ')}</div>`;
+  if (g.phase === 'real' || g.phase === 'boomed' || g.phase === 'a') return h + N(g.round + 1 >= cfg(g.id, 'rounds') ? '결과 보기' : '다음 문제');
+  if (g.phase === 'run') return h + `<div class="row">${B(`청팀 성공 (${g.pos.b}/6)`, 'step', 'b', 'lg tb', 'F')}${B(`백팀 성공 (${g.pos.w}/6)`, 'step', 'w', 'lg tw', 'J')}</div>${relayAns(g)}${B('시간 종료 (더 많이 간 팀 승리)', 'relayStop')}`;
+  return h;
+}
+const relayAns = g => ans(`청 ${g.cw.b[1]} / 백 ${g.cw.w[1]}`, '6번 주자 초성 정답');
+function scriptHTML() {
+  const g = S.g, s = {
+    title: '안녕하십니까! 청팀 대 백팀, 자존심을 건 우당탕 오락관을 시작합니다! 오늘 <b>사회자 판정에 번복은 없습니다.</b>', draw: '지금부터 운명의 팀 뽑기를 시작하겠습니다. 이름이 나오면 큰 소리로 환호해 주세요!',
+    menu: '다음 게임은 무엇일까요?', score: '지금까지의 점수, <b>몇 대 몇!</b>', break: '10분간 쉬겠습니다. 물 드시고 화장실 다녀오세요.', final: '대망의 최종 점수! 다 같이 외쳐 볼까요? <b>몇 대 몇!</b>', ten: '눈을 감고 마음속으로 10초를 세어 주세요.', edit: '이 화면에서는 TV에 시작 화면만 나옵니다. TV가 없는 한 화면 모드에서는 문제가 보이니 미리 고쳐 두세요.' };
+  if (S.screen !== 'game' || !g || !GAMES[g.id]) return s[S.screen] || '';
+  return { intro: GAMES[g.id].script, ready: g.kind === 'relay' ? '양 팀 응원 소리 들어 볼까요? 준비, 출발!' : `다음 도전은 <b>${T[turnTeam(g)]}</b>! 자리 잡아 주세요. 상대 팀은 정답을 말하면 안 됩니다.`, play: '맞히면 Space, 통과는 X. 잘못 눌렀으면 Z로 되돌립니다.', end: '수고하셨습니다! 박수 한번 주세요.', ask: '상의할 시간 20초 드립니다. 하나 둘 셋 하면 동시에 들어 주세요.', guess: '눈치 보지 말고, 하나 둘 셋! 손 들어 주세요.', real: '손 드신 분, 사연 좀 들어 볼까요?', topic: '첫 번째 분은 공을 들어 주세요. 주제는 화면에!', burning: '빨리빨리! 말해야 넘길 수 있습니다!', boom: '자, 공 들고 계신 분 일어나 주세요!', boomed: '다음 판은 방금 걸린 분부터 시작합니다.', q: '정답을 아는 팀은 팀 이름을 외쳐 주세요!', a: '정답입니다! 다음 문제 갑니다.', run: '성공하면 바로 다음 주자! 응원이 필요합니다!', result: '이번 게임의 승자는!' }[g.phase] || '';
+}
+
+/* ---------- 화면 그리기 ---------- */
+const tvOpen = () => { try { return tv && !tv.closed && tv.document && tv.document.getElementById('stage'); } catch (e) { return false; } };
+function fit(d) { const box = d.querySelector('.stagebox'), st = d.getElementById('stage'); if (!box || !st) return; const w = box.clientWidth, h = box.clientHeight, k = Math.min(w / 1920, h / 1080); st.style.transform = `translate(${(w - 1920 * k) / 2}px,${(h - 1080 * k) / 2}px) scale(${k})`; }
+let lastStage = '';
+function render() {
+  document.body.className = 'mc' + (S.single && !['edit', 'draw', 'title'].includes(S.screen) ? ' single' : '');
+  const h = stageHTML();
+  if (h !== lastStage) { $('#stage').innerHTML = h; lastStage = h; }
+  if (tvOpen()) { const e = tv.document.getElementById('stage'); if (tv.lastStage !== h) { e.innerHTML = h; tv.lastStage = h; } }
+  $('#nav').innerHTML = [['title', '처음'], ['draw', '팀 뽑기'], ['menu', '게임'], ['score', '점수판'], ['final', '최종 발표'], ['edit', '문제 편집']].map(([k, l]) => `<button class="${S.screen === k || (k === 'menu' && S.screen === 'game') ? 'on' : ''}" onclick="act('go','${k}')">${l}</button>`).join('') +
+    `<span class="sp"></span>${B('되돌리기', 'undo', '', '', 'Z')}${B(S.mute ? '소리 켜기' : '소리 끄기', 'mute')}${B(S.single ? '두 화면 모드' : '한 화면 모드', 'single')}<button onclick="openTV()">TV 화면 열기</button>`;
+  const y = $('#panel').scrollTop;
+  $('#panel').innerHTML = panelHTML() + `<div class="adj">${['b', 'w'].map(t => `<div class="row"><span class="sc">${T[t]} ${S.pts[t]}</span>${[-10, 10, 50].map(n => `<button onclick="act('adj','${t},${n}')">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}</div>`).join('')}<span class="hint">응원 점수, 판정 정정용${saveOk ? '' : ' · 주의: 이 브라우저에서는 자동 저장이 안 됩니다'}</span></div>`;
+  $('#panel').scrollTop = y;
+  $('#script').innerHTML = scriptHTML();
+  fit(document); if (tvOpen()) fit(tv.document);
+  paint(); save();
+}
+function openTV() {
+  if (tvOpen()) tv.close();
+  tv = window.open('', 'orakgwan_tv' + Date.now(), 'width=960,height=540');
+  if (!tv) return toast('팝업이 막혔습니다. 주소창 오른쪽에서 팝업을 허용하세요');
+  const d = tv.document; d.open(); d.write('<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>오락관 TV 화면</title><style>' + $('#css').textContent + '</style></head><body class="tv"><div class="stagebox"><div class="stage" id="stage"></div></div></body></html>'); d.close();
+  tv.lastStage = ''; tv.onresize = () => fit(tv.document);
+  d.onclick = () => { if (!d.fullscreenElement) d.documentElement.requestFullscreen().catch(() => {}); };
+  d.onkeydown = key; S.single = false; render();
+}
+ACT.sound = () => snd.fan();
+ACT.printM = () => {
+  const n = S.names.split('\n').filter(x => x.trim()).length || 25, all = lines('mission'), m = Array.from({ length: Math.max(n + 2, 25) }, (_, i) => all[i % all.length]);
+  const w = window.open('', '_blank'); if (!w) return toast('팝업을 허용하세요');
+  w.document.write('<!DOCTYPE html><meta charset="utf-8"><title>비밀 미션</title><style>body{font-family:"Malgun Gothic",sans-serif;display:grid;grid-template-columns:1fr 1fr;margin:0}div{border:1px dashed #888;padding:22px;min-height:120px;break-inside:avoid;font-size:17px;line-height:1.5;word-break:keep-all}b{display:block;font-size:13px;margin-bottom:8px}</style>' + shuffle(m).map(x => `<div><b>비밀 미션 (아무에게도 보여 주지 말 것)</b>${esc(x)}<br><small>기한: 내일 아침 식사 전</small></div>`).join('')); w.document.close(); setTimeout(() => w.print(), 300);
+};
+ACT.exportF = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ names: S.names, roster: S.roster, custom: S.custom })], { type: 'application/json' })); a.download = '오락관_백업.json'; a.click(); };
+ACT.importF = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json'; i.onchange = async () => { try { const o = JSON.parse(await i.files[0].text()); if (typeof o.names !== 'string' || !o.roster || !Array.isArray(o.roster.b) || !Array.isArray(o.roster.w) || typeof o.custom !== 'object' || Object.values(o.custom).some(v => typeof v !== 'string')) throw 0; S.names = o.names; S.roster = o.roster; S.custom = o.custom; render(); toast('가져왔습니다'); } catch (e) { toast('오락관 백업 파일이 아닙니다'); } }; i.click(); };
+
+function key(e) {
+  const tg = e.target.tagName, typing = tg === 'INPUT' || tg === 'TEXTAREA';
+  if (typing) { if (tg === 'INPUT' && e.key === 'Enter') { e.preventDefault(); act('next'); } return; }
+  if (e.repeat || e.altKey || e.metaKey || (e.ctrlKey && e.code !== 'KeyZ')) return;
+  const g = S.g, game = S.screen === 'game' && g, c = e.code;
+  if (c === 'KeyZ') { e.preventDefault(); return undo(); }
+  if (c === 'KeyP') return act('pause');
+  if (c === 'Space') {
+    e.preventDefault();
+    if (game) return act('next');
+    if (S.screen === 'score' || S.screen === 'break') return act('go', 'menu');
+    if (S.screen === 'final') return act('reveal');
+    if (S.screen === 'ten' && g.phase !== 'tenrun') return act('tenGo');
+    if (S.screen === 'draw' && S.roster.b.length) return act('show1');
+    return;
+  }
+  const t = c === 'KeyF' ? 'b' : c === 'KeyJ' ? 'w' : null;
+  if (t && S.screen === 'ten') return act('tenHit', t);
+  if (!game) return;
+  if (t) { if (g.phase === 'boom') act('held', t); else if (g.phase === 'q') act('quiz', t); else if (g.phase === 'run') act('step', t); }
+  if (c === 'KeyX') { if (g.phase === 'play') act('pass'); else if (g.phase === 'q') act('quiz', ''); }
+  if (c === 'KeyV') { if (g.phase === 'play' && GAMES[g.id].hide) act('peek'); else if (g.phase === 'q' && g.item.c.startsWith('초성') && g.open < g.item.a.length - 1) act('open'); }
+}
+document.onkeydown = key;
+window.onresize = () => fit(document);
+window.onpagehide = () => { save(); if (tvOpen()) tv.close(); };
+render();
+if (document.fonts) document.fonts.ready.then(() => fit(document));
