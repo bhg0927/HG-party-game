@@ -1,0 +1,193 @@
+[
+ {
+  "name": "간디",
+  "file": "01.jpg",
+  "license": "Public domain",
+  "author": "Elliott &amp; Fry",
+  "source": "https://commons.wikimedia.org/wiki/File:Mahatma-Gandhi,_studio,_1931.jpg",
+  "sample": true
+ },
+ {
+  "name": "처칠",
+  "file": "02.jpg",
+  "license": "Public domain",
+  "author": "",
+  "source": "https://commons.wikimedia.org/wiki/File:Sir_Winston_Churchill_-_19086236948.jpg",
+  "sample": true
+ },
+ {
+  "name": "링컨",
+  "file": "03.jpg",
+  "license": "Public domain",
+  "author": "Alexander Gardner",
+  "source": "https://commons.wikimedia.org/wiki/File:Abraham_Lincoln_O-77_matte_collodion_print.jpg"
+ },
+ {
+  "name": "찰리 채플린",
+  "file": "04.jpg",
+  "license": "Public domain",
+  "author": "Strauss-Peyton Studio",
+  "source": "https://commons.wikimedia.org/wiki/File:Charlie_Chaplin_portrait.jpg"
+ },
+ {
+  "name": "오드리 헵번",
+  "file": "05.jpg",
+  "license": "Public domain",
+  "author": "Paramount-photo by Bud Fraker",
+  "source": "https://commons.wikimedia.org/wiki/File:Audrey_Hepburn_1956.jpg"
+ },
+ {
+  "name": "에디슨",
+  "file": "06.jpg",
+  "license": "Public domain",
+  "author": "Louis Bachrach, Bachrach Studios, restored by Michel Vuijlsteke",
+  "source": "https://commons.wikimedia.org/wiki/File:Thomas_Edison2.jpg"
+ },
+ {
+  "name": "테슬라",
+  "file": "07.jpg",
+  "license": "Public domain",
+  "author": "Napoleon Sarony",
+  "source": "https://commons.wikimedia.org/wiki/File:Tesla_circa_1890.jpeg"
+ },
+ {
+  "name": "마리 퀴리",
+  "file": "08.jpg",
+  "license": "Public domain",
+  "author": "Henri Manuel",
+  "source": "https://commons.wikimedia.org/wiki/File:Marie_Curie_c1920.jpg"
+ },
+ {
+  "name": "헬렌 켈러",
+  "file": "09.jpg",
+  "license": "Public domain",
+  "author": "Los Angeles Times; restored by User:Rhododendrites",
+  "source": "https://commons.wikimedia.org/wiki/File:Helen_Keller_circa_1920_-_restored.jpg"
+ },
+ {
+  "name": "나이팅게일",
+  "file": "10.jpg",
+  "license": "Public domain",
+  "author": "Henry Hering (1814-1893)",
+  "source": "https://commons.wikimedia.org/wiki/File:Florence_Nightingale_(H_Hering_NPG_x82368).jpg"
+ },
+ {
+  "name": "다윈",
+  "file": "11.jpg",
+  "license": "Public domain",
+  "author": "Charles_Darwin_seated.jpg: Henry Maull (1829–1914) and John Fox (1832–1907) (Mau",
+  "source": "https://commons.wikimedia.org/wiki/File:Charles_Darwin_seated_crop.jpg"
+ },
+ {
+  "name": "베토벤",
+  "file": "12.jpg",
+  "license": "Public domain",
+  "author": "Joseph Karl Stieler",
+  "source": "https://commons.wikimedia.org/wiki/File:Beethoven.jpg"
+ },
+ {
+  "name": "모차르트",
+  "file": "13.jpg",
+  "license": "Public domain",
+  "author": "Barbara Krafft",
+  "source": "https://commons.wikimedia.org/wiki/File:Wolfgang-amadeus-mozart_1.jpg"
+ },
+ {
+  "name": "나폴레옹",
+  "file": "14.jpg",
+  "license": "Public domain",
+  "author": "Jacques-Louis David",
+  "source": "https://commons.wikimedia.org/wiki/File:Jacques-Louis_David_-_The_Emperor_Napoleon_in_His_Study_at_the_Tuileries_-_Google_Art_Project.jpg"
+ },
+ {
+  "name": "셰익스피어",
+  "file": "15.jpg",
+  "license": "Public domain",
+  "author": "Attributed to John Taylor",
+  "source": "https://commons.wikimedia.org/wiki/File:Shakespeare.jpg"
+ },
+ {
+  "name": "빈센트 반 고흐",
+  "file": "16.jpg",
+  "license": "Public domain",
+  "author": "Vincent van Gogh",
+  "source": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Self-Portrait_-_Google_Art_Project_(454045).jpg"
+ },
+ {
+  "name": "마더 테레사",
+  "file": "17.jpg",
+  "license": "CC BY-SA 2.0",
+  "author": "Kingkongphoto &amp; www.celebrity-photos.com from Laurel Maryland, USA",
+  "source": "https://commons.wikimedia.org/wiki/File:Mother_Teresa_1.jpg"
+ },
+ {
+  "name": "넬슨 만델라",
+  "file": "18.jpg",
+  "license": "CC BY-SA 2.0",
+  "author": "Kingkongphoto &amp; www.celebrity-photos.com from Laurel",
+  "source": "https://commons.wikimedia.org/wiki/File:Nelson_Mandela_1994.jpg"
+ },
+ {
+  "name": "케네디",
+  "file": "19.jpg",
+  "license": "Public domain",
+  "author": "Cecil W. Stoughton",
+  "source": "https://commons.wikimedia.org/wiki/File:John_F._Kennedy,_White_House_color_photo_portrait.jpg"
+ },
+ {
+  "name": "버락 오바마",
+  "file": "20.jpg",
+  "license": "Public domain",
+  "author": "Official White House Photo by Pete Souza",
+  "source": "https://commons.wikimedia.org/wiki/File:President_Barack_Obama.jpg"
+ },
+ {
+  "name": "스티브 잡스",
+  "file": "21.jpg",
+  "license": "CC BY-SA 3.0",
+  "author": "Matthew Yohe (talk)",
+  "source": "https://commons.wikimedia.org/wiki/File:Steve_Jobs_Headshot_2010-CROP_(cropped_2).jpg"
+ },
+ {
+  "name": "빌 게이츠",
+  "file": "22.jpg",
+  "license": "Public domain",
+  "author": "United States Department of Health and Human Services",
+  "source": "https://commons.wikimedia.org/wiki/File:Bill_Gates_2018.jpg"
+ },
+ {
+  "name": "엘비스 프레슬리",
+  "file": "23.jpg",
+  "license": "Public domain",
+  "author": "Metro-Goldwyn-Mayer, Inc. Reproduction Number: LC-USZ6-2067 Location: NYWTS -- B",
+  "source": "https://commons.wikimedia.org/wiki/File:Elvis_Presley_promoting_Jailhouse_Rock.jpg"
+ },
+ {
+  "name": "마이클 잭슨",
+  "file": "24.jpg",
+  "license": "CC BY-SA 2.0",
+  "author": "Zoran Veselinovic",
+  "source": "https://commons.wikimedia.org/wiki/File:Michael_Jackson_in_1988.jpg"
+ },
+ {
+  "name": "엘리자베스 2세",
+  "file": "25.jpg",
+  "license": "OGL 3",
+  "author": "Original: Joel Rouse/ Ministry of DefenceDerivative: nagualdesign",
+  "source": "https://commons.wikimedia.org/wiki/File:Queen_Elizabeth_II_in_March_2015.jpg"
+ },
+ {
+  "name": "프리다 칼로",
+  "file": "26.jpg",
+  "license": "Public domain",
+  "author": "Guillermo Kahlo",
+  "source": "https://commons.wikimedia.org/wiki/File:Frida_Kahlo,_by_Guillermo_Kahlo.jpg"
+ },
+ {
+  "name": "무하마드 알리",
+  "file": "27.jpg",
+  "license": "Public domain",
+  "author": "Ira Rosenberg",
+  "source": "https://commons.wikimedia.org/wiki/File:Muhammad_Ali_NYWTS.jpg"
+ }
+]

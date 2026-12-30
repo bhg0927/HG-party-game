@@ -7,7 +7,11 @@ src = root / "src"
 b64 = lambda n: base64.b64encode((src / "font" / n).read_bytes()).decode()
 read = lambda n: (src / n).read_text(encoding="utf-8")
 css = read("style.css").replace("%KO%", b64("korean.woff2")).replace("%LA%", b64("latin.woff2"))
-base = read("index.html").replace("/*CSS*/", css).replace("/*DATA*/", read("data.js")).replace("/*APP*/", read("app.js"))
+# 인물 사진: src/faces/faces.json (sample이 true인 사진은 초안 페이지 예시용이라 실제 문제에서 뺀다)
+faces = json.loads(read("faces/faces.json"))
+uri = lambda f: "data:image/jpeg;base64," + base64.b64encode((src / "faces" / f["file"]).read_bytes()).decode()
+pool = json.dumps({f["name"]: uri(f) for f in faces if not f.get("sample")}, ensure_ascii=False)
+base = read("index.html").replace("/*FACES*/{}", pool).replace("/*CSS*/", css).replace("/*DATA*/", read("data.js")).replace("/*APP*/", read("app.js"))
 (root / "오락관.html").write_text(base, encoding="utf-8")
 print("완료: 오락관.html")
 local = root / "local" / "행사.json"
