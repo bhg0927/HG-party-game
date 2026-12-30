@@ -25,9 +25,9 @@ const GAMES = {
   bean: { title: '젓가락 콩 옮기기', kind: 'timed', sec: 60, rounds: 3, unit: '개', per: 1,
     rules: ['한 명씩 나와 1 대 1, 모두 3판', '젓가락으로 콩을 옆 그릇에 옮기기, 60초', '3명이 옮긴 콩을 모두 더해 많은 팀이 승리'],
     script: '젓가락질 자신 있는 분 나와 주세요! 손으로 잡으면 그 콩은 무효, 떨어뜨린 콩은 다시 집어도 됩니다.', prep: '콩 60개, 나무젓가락 2벌, 그릇 4개' },
-  song: { title: '전주 듣고 노래 맞히기', kind: 'quiz', rounds: 10,
+  song: { title: '전주 듣고 노래 맞히기', kind: 'quiz', rounds: 10, clip: 5,
     rules: ['노래 앞부분을 듣고 팀 이름 먼저 외치기', '제목을 맞히면 1점', '틀리면 상대 팀에게 기회가 넘어간다'],
-    script: '제목을 알면 팀 이름부터 외쳐 주세요. 맞힌 팀은 후렴 한 소절 불러 주시면 됩니다!', prep: '노래 틀 휴대폰, 블루투스 스피커' },
+    script: '제목을 알면 팀 이름부터 외쳐 주세요. 맞힌 팀은 후렴 한 소절 불러 주시면 됩니다!', prep: '블루투스 스피커, 노래 파일 (없으면 휴대폰으로 재생)' },
   balloon: { title: '파리채 풍선 테니스', kind: 'rally', rounds: 7, squad: 3,
     rules: ['3 대 3으로 줄을 사이에 두고 서기', '파리채로만 풍선을 쳐서 넘기기', '바닥에 떨어지면 상대 팀 1점, 7점 먼저 내면 승리'],
     script: '테니스 실력은 잠시 잊어 주세요. 3점이 날 때마다 선수를 바꿉니다. 파리채는 풍선에만 휘둘러 주세요!', prep: '새 파리채 6개, 풍선 5개, 줄' },
@@ -40,6 +40,7 @@ DATA.face = Object.keys(FACES).join('\n');
 
 /* ---------- 상태와 저장 ---------- */
 const fresh = () => ({ screen: 'title', names: '', roster: { b: [], w: [] }, order: [], shown: 0, preset: '', pts: { b: 0, w: 0 }, log: [], used: {}, custom: {}, cfg: {}, finalPts: 200, single: false, mute: false, pool: 'pair', g: null, t: null });
+const AUD = new Map(); // 노래 파일 이름 → 파일
 let S = fresh(), hist = [], tv = null, saveOk = true;
 try { const o = !PRESET.demo && JSON.parse(localStorage.getItem(KEY)); if (o) S = Object.assign(fresh(), o); } catch (e) {}
 // 예전 판에서 저장된 게임이 남아 있으면 정리한다
@@ -53,7 +54,7 @@ if (S.g && S.g.phase === 'burning') S.g.phase = 'topic';
 if (S.g && S.g.phase === 'tenrun') S.g.phase = 'ten';
 function save() { if (PRESET.demo) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { saveOk = false; } }
 
-const lines = p => (S.custom[p] ?? DATA[p]).split('\n').map(x => x.trim()).filter(Boolean);
+const lines = p => p === 'song' && AUD.size ? songList().map(x => x.key) : (S.custom[p] ?? DATA[p]).split('\n').map(x => x.trim()).filter(Boolean);
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; };
 function draw(pool, filter) {
   let all = lines(pool); if (filter) all = all.filter(filter);
@@ -65,7 +66,7 @@ function draw(pool, filter) {
 }
 const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 const chosung = (s, open = 0) => [...s].map((c, i) => { const n = c.charCodeAt(0) - 44032; return i < open || n < 0 || n > 11171 ? c : CHO[Math.floor(n / 588)]; }).join('');
-const cfg = (id, k) => S.cfg[id + k] ?? GAMES[id][k];
+const cfg = (id, k) => { const v = S.cfg[id + k] ?? GAMES[id][k]; return id === 'song' && k === 'rounds' && AUD.size ? Math.min(v, AUD.size) : v; };
 
 /* ---------- 소리 ---------- */
 let ac;
@@ -96,6 +97,35 @@ const snd = {
   drum() { for (let i = 0; i < 40; i++) tone(95 + i % 2 * 12, i * .06, .07, 'triangle', .1 + i * .006); },
   fan() { [523, 523, 523, 698, 880, 784, 880, 1047].forEach((f, i) => tone(f, [0, .13, .26, .4, .65, .9, 1.03, 1.2][i], i === 7 ? 1 : .22, 'square', .11)); }
 };
+
+/* ---------- 노래 파일 (이 노트북의 브라우저 안에만 저장) ---------- */
+const player = new Audio(); let songUrl = '', songKey = '', songTimer = 0;
+// 파일 이름 '제목 - 가수.mp3' 에서 제목과 가수를 읽는다. 앞의 트랙 번호(01. )는 뗀다
+function songList() {
+  return [...AUD.keys()].map(f => {
+    const n = f.replace(/\.[^.]+$/, '').replace(/^\d{1,3}\s*[.)_-]\s*/, '').replace(/[|]/g, ' ').replace(/_/g, ' ').trim(), i = n.search(/\s*-\s+|\s+-\s*/);
+    let a = n, by = ''; if (i > 0) { a = n.slice(0, i).trim(); by = n.slice(i).replace(/^\s*-\s*/, '').trim(); }
+    if (S.songSwap && by) [a, by] = [by, a];
+    return { f, a, by, key: `${a} | ${by}` };
+  });
+}
+function idb(mode, fn) {
+  return new Promise((ok, no) => {
+    const q = indexedDB.open('orakgwan', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('song'); q.onerror = () => no(q.error);
+    q.onsuccess = () => { const db = q.result, t = db.transaction('song', mode), out = fn(t.objectStore('song')); t.oncomplete = () => { db.close(); ok(out); }; t.onerror = t.onabort = () => { db.close(); no(t.error); }; };
+  });
+}
+async function loadSongs() {
+  try { const o = await idb('readonly', st => { const m = []; st.openCursor().onsuccess = e => { const c = e.target.result; if (c) { m.push([c.key, c.value]); c.continue(); } }; return m; }); AUD.clear(); o.forEach(([k, v]) => AUD.set(k, v)); render(); } catch (e) {}
+}
+function stopSong() { clearTimeout(songTimer); player.pause(); }
+function playSong(sec) {
+  const x = S.g && S.g.item && songList().find(y => y.key === S.g.item.key); if (!x) return;
+  if (songKey !== x.f) { if (songUrl) URL.revokeObjectURL(songUrl); player.src = songUrl = URL.createObjectURL(AUD.get(x.f)); songKey = x.f; }
+  stopSong(); player.muted = S.mute; if (sec) player.currentTime = 0;
+  player.play().then(() => { if (sec) songTimer = setTimeout(stopSong, sec * 1000); }).catch(e => { if (e.name !== 'AbortError') toast('이 파일은 재생할 수 없습니다. MP3 파일인지 확인하세요'); });
+}
 
 /* ---------- 타이머 ---------- */
 const left = () => !S.t ? 0 : S.t.end ? Math.max(0, S.t.end - Date.now()) : S.t.left;
@@ -188,7 +218,7 @@ function newRound(g) {
   if (g.kind === 'bomb') { g.q = draw('bomb'); g.phase = 'topic'; }
   if (g.kind === 'quiz') {
     if (g.id === 'face') g.item = { a: draw('face') };
-    else { const p = draw('song').split('|').map(x => x.trim()); g.item = { a: p[0], by: p[1] || '' }; }
+    else { const p = draw('song').split('|').map(x => x.trim()); g.item = { a: p[0], by: p[1] || '', key: `${p[0]} | ${p[1] || ''}` }; stopSong(); }
     g.open = 0; g.phase = 'q'; g.who = null;
   }
 }
@@ -212,6 +242,7 @@ const ACT = {
       { g.phase = 'play'; g.word = ''; g.got = []; g.skip = []; g.pass = cfg(g.id, 'pass'); setT(cfg(g.id, 'sec'), true); nextWord(g); }
     } else if (g.phase === 'play') ACT.ok();
     else if (g.phase === 'end') { g.turn++; S.t = null; if (g.turn >= cfg(g.id, 'turns')) { g.phase = 'result'; snd.fan(); } else g.phase = 'ready'; }
+    else if (g.phase === 'q' && g.id === 'song') playSong(cfg('song', 'clip'));
     else if (g.phase === 'tready') { snd.go(); g.phase = 'tplay'; setT(cfg(g.id, 'sec'), true); }
     else if (g.phase === 'tend') {
       if (g.gb === '' || g.gw === '') return toast('두 팀의 개수를 입력하세요');
@@ -230,8 +261,16 @@ const ACT = {
   held(t) { const g = S.g; g.raw[other(t)]++; g.win = other(t); g.phase = 'boomed'; snd.ok(); },
   cancelBomb() { bomb = null; S.g.phase = 'topic'; },
   skipQ() { newRound(S.g); },
-  quiz(t) { const g = S.g; if (g.phase !== 'q') return; if (t) { g.raw[t]++; g.who = t; snd.ok(); } else { g.who = null; snd.no(); } g.phase = 'a'; },
+  quiz(t) { const g = S.g; if (g.phase !== 'q') return; stopSong(); if (t) { g.raw[t]++; g.who = t; snd.ok(); } else { g.who = null; snd.no(); } g.phase = 'a'; },
   open() { S.g.open++; },
+  clip(n) { playSong(+n); }, songOn() { playSong(0); }, songOff() { stopSong(); },
+  songSwap() { S.songSwap = !S.songSwap; },
+  addSongs() {
+    const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = 'audio/*,.mp3,.m4a,.wav,.ogg'; i.style.display = 'none'; $('#songFile')?.remove(); i.id = 'songFile'; document.body.append(i);
+    i.onchange = async () => { const f = [...i.files]; if (!f.length) return; f.forEach(x => AUD.set(x.name, x)); try { await idb('readwrite', st => f.forEach(x => st.put(x, x.name))); toast(`${f.length}곡을 넣었습니다`); } catch (e) { toast('저장하지 못했습니다. 이 창을 닫으면 다시 넣어야 합니다'); } render(); };
+    i.click();
+  },
+  clearSongs() { if (!confirm('넣은 노래를 모두 뺄까요? 원본 파일은 지워지지 않습니다.')) return; stopSong(); AUD.clear(); songKey = ''; idb('readwrite', st => st.clear()).catch(() => {}); },
   point(t) { const g = S.g; if (g.phase !== 'rally') return; if (++g.raw[t] >= cfg(g.id, 'rounds')) { g.phase = 'result'; snd.fan(); } else snd.ok(); },
   stopTimed() { pauseT(true); S.g.phase = 'tend'; },
   apply() {
@@ -287,7 +326,7 @@ const ACT = {
   mute() { S.mute = !S.mute; }, single() { S.single = !S.single; },
   resetScore() { if (confirm('점수와 진행 기록, 나온 문제 기록을 지울까요? 팀 명단과 고친 문제는 남습니다.')) { S.pts = { b: 0, w: 0 }; S.log = []; S.used = {}; S.g = null; S.t = null; S.finalPts = 200; } }
 };
-const NOSNAP = ['pause', 'mute', 'single', 'pool', 'cfg', 'sample', 'resetPool', 'flag', 'names', 'del'];
+const NOSNAP = ['clip', 'songOn', 'songOff', 'songSwap', 'addSongs', 'clearSongs', 'pause', 'mute', 'single', 'pool', 'cfg', 'sample', 'resetPool', 'flag', 'names', 'del'];
 function act(name, arg) {
   document.activeElement && document.activeElement.tagName === 'BUTTON' && document.activeElement.blur();
   if (name === 'undo') return undo();
@@ -411,9 +450,12 @@ function panelHTML() {
   }
   return '';
 }
+const songBox = () => `${step('들려줄 시간(초)', 'song', 'clip', 1, 1)}<div class="mconly" style="display:grid;gap:8px"><p><b>노래 파일 ${AUD.size}곡</b><br><span class="hint">${AUD.size ? '이 곡들만 무작위로 나옵니다. 아래 제목이 맞는지 확인하세요.' : '파일 이름을 "제목 - 가수.mp3"로 해 두면 정답이 자동으로 들어갑니다. 넣지 않으면 휴대폰으로 틀 곡 이름만 알려 줍니다.'}</span></p>
+  <div class="row">${B('노래 파일 넣기', 'addSongs', '', 'lg')}${AUD.size ? B('제목과 가수 바꾸기', 'songSwap') + B('모두 빼기', 'clearSongs') : ''}</div>
+  ${AUD.size ? `<table>${songList().map(x => `<tr><td>${esc(x.a)}</td><td>${esc(x.by) || '가수 없음'}</td></tr>`).join('')}</table>` : ''}</div>`;
 function gamePanel(g) {
   const G = GAMES[g.id], h = `<h3>${G.title}</h3>`, N = (l, extra = '') => `<div class="row">${B(l, 'next', '', 'go', 'Space')}</div>${extra}`;
-  if (g.phase === 'intro') return h + N('시작하기', (G.sample ? B('연습 문제 보이기 / 숨기기', 'sample', '', 'lg') : '') + `<p class="mconly">준비물: ${G.prep}</p>` + (G.sec ? step('제한 시간(초)', g.id, 'sec', 10, 10) + (G.turns ? step('총 차례 수', g.id, 'turns', 2, 2) + step('통과 횟수', g.id, 'pass', 1, 0) : '') : '') + (G.rounds ? step(G.kind === 'rally' ? '이기는 점수' : '판 수', g.id, 'rounds', 1, 1) : ''));
+  if (g.phase === 'intro') return h + N('시작하기', (G.sample ? B('연습 문제 보이기 / 숨기기', 'sample', '', 'lg') : '') + `<p class="mconly">준비물: ${G.prep}</p>` + (G.sec ? step('제한 시간(초)', g.id, 'sec', 10, 10) + (G.turns ? step('총 차례 수', g.id, 'turns', 2, 2) + step('통과 횟수', g.id, 'pass', 1, 0) : '') : '') + (G.rounds ? step(G.kind === 'rally' ? '이기는 점수' : '판 수', g.id, 'rounds', 1, 1) : '') + (g.id === 'song' ? songBox() : ''));
   if (g.phase === 'result') return h + (g.applied ? B('점수판으로', 'go', 'score', 'go') : N(`${value(g)}점 반영하고 점수판 보기`));
   if (g.phase === 'ready') return h + N(`${T[turnTeam(g)]} 시작`);
   if (g.phase === 'play') return h + ans(g.word, '지금 문제') + `<div class="row">${B('정답!', 'ok', '', 'go', 'Space')}${B(`통과 (${g.pass})`, 'pass', '', 'lg', 'X')}</div><div class="row">${G.hide ? B('3초 다시 보기', 'peek', '', '', 'V') : ''}${B(S.t.end ? '일시정지' : '계속', 'pause', '', '', 'P')}${B('차례 끝내기', 'stop')}</div>`;
@@ -425,8 +467,8 @@ function gamePanel(g) {
   if (g.phase === 'topic') return h + ans(g.q, '주제') + N('폭탄 점화', B('주제 바꾸기', 'skipQ'));
   if (g.phase === 'burning') return h + ans(g.q, '주제') + `<p class="mconly">35~80초 사이에 터집니다. 같은 답이 나오면 다시 말하게 하세요.</p>` + B('멈추고 다시', 'cancelBomb');
   if (g.phase === 'boom') return h + `<p>공을 들고 있던 팀은?</p><div class="row">${B('청팀', 'held', 'b', 'lg tb', 'F')}${B('백팀', 'held', 'w', 'lg tw', 'J')}</div>`;
-  if (g.phase === 'q') return h + ans(g.item.a + (g.item.by ? ` (${g.item.by})` : ''), g.id === 'song' ? '이 노래를 휴대폰으로 틀어 주세요' : '정답') + `<div class="row">${B('청팀 정답', 'quiz', 'b', 'lg tb', 'F')}${B('백팀 정답', 'quiz', 'w', 'lg tw', 'J')}</div><div class="row">${g.id === 'song' && !g.open ? B('가수 힌트', 'open', '', '', 'V') : ''}${B('아무도 못 맞힘', 'quiz', '', '', 'X')}${B('문제 바꾸기', 'skipQ')}</div>`;
-  if (g.phase === 'tshow' || g.phase === 'boomed' || g.phase === 'a') return h + N(g.round + 1 >= cfg(g.id, 'rounds') ? '결과 보기' : '다음 문제');
+  if (g.phase === 'q') return h + ans(g.item.a + (g.item.by ? ` (${g.item.by})` : ''), g.id === 'song' && !AUD.size ? '이 노래를 휴대폰으로 틀어 주세요' : '정답') + (g.id === 'song' && AUD.size ? `<div class="row">${B(`전주 ${cfg('song', 'clip')}초 듣기`, 'clip', cfg('song', 'clip'), 'go', 'Space')}${B(`${cfg('song', 'clip') * 2}초 듣기`, 'clip', cfg('song', 'clip') * 2, 'lg')}${B('멈춤', 'songOff', '', 'lg')}</div>` : '') + `<div class="row">${B('청팀 정답', 'quiz', 'b', 'lg tb', 'F')}${B('백팀 정답', 'quiz', 'w', 'lg tw', 'J')}</div><div class="row">${g.id === 'song' && !g.open ? B('가수 힌트', 'open', '', '', 'V') : ''}${B('아무도 못 맞힘', 'quiz', '', '', 'X')}${B('문제 바꾸기', 'skipQ')}</div>`;
+  if (g.phase === 'tshow' || g.phase === 'boomed' || g.phase === 'a') return h + N(g.round + 1 >= cfg(g.id, 'rounds') ? '결과 보기' : '다음 문제', g.id === 'song' && AUD.size ? `<div class="row">${B('노래 계속 듣기', 'songOn', '', 'lg')}${B('멈춤', 'songOff', '', 'lg')}</div>` : '');
   return h;
 }
 function scriptHTML() {
@@ -442,6 +484,7 @@ const tvOpen = () => { try { return tv && !tv.closed && tv.document && tv.docume
 function fit(d) { const box = d.querySelector('.stagebox'), st = d.getElementById('stage'); if (!box || !st) return; const w = box.clientWidth, h = box.clientHeight, k = Math.min(w / 1920, h / 1080); st.style.transform = `translate(${(w - 1920 * k) / 2}px,${(h - 1080 * k) / 2}px) scale(${k})`; }
 let lastStage = '';
 function render() {
+  if (!(S.screen === 'game' && S.g && S.g.id === 'song' && (S.g.phase === 'q' || S.g.phase === 'a'))) stopSong();
   document.body.className = 'mc' + (S.single && !['edit', 'draw', 'title'].includes(S.screen) ? ' single' : '');
   const h = stageHTML();
   if (h !== lastStage) { $('#stage').innerHTML = h; lastStage = h; }
@@ -499,6 +542,7 @@ function key(e) {
 }
 if (!PRESET.demo) {
 document.onkeydown = key;
+loadSongs();
 window.onresize = () => fit(document);
 window.onpagehide = () => { save(); if (tvOpen()) tv.close(); };
 render();
