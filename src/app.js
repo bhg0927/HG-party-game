@@ -140,6 +140,7 @@ function undo() {
   const keep = S.g && p.g && S.g.id === p.g.id && S.g.phase === 'play' && p.g.phase === 'play' && S.g.turn === p.g.turn ? S.t : null;
   const run = S.g && p.g && S.g.kind === 'relay' && p.g.kind === 'relay' ? { start: S.g.start, base: S.g.base } : null;
   const back = { single: S.single, mute: S.mute, custom: S.custom, names: S.names };
+  if (p.withNames) { delete back.names; delete p.withNames; }
   bomb = null; stopRev(); S = Object.assign(p, back); if (keep) S.t = keep;
   if (S.g && S.g.phase === 'burning') S.g.phase = 'topic';
   if (S.g && S.g.kind === 'relay' && S.g.phase === 'run' && run) {
@@ -258,17 +259,30 @@ const ACT = {
   showAll() { stopRev(); S.shown = S.order.length; snd.fan(); },
   flag(a) { const [i, k] = a.split(','), p = people(), x = p[+i]; if (k === 'mc') x.mc = !x.mc; else x.g = x.g === k ? '' : k; setPeople(p); },
   names() {},
-  move(a) { const [t, i] = a.split(','); S.roster[other(t)].push(S.roster[t].splice(+i, 1)[0]); },
+  del(i) { const p = people(); p.splice(+i, 1); setPeople(p); },
+  // 추가 인원: 팀을 뽑은 뒤라면 인원이 적은 팀(같으면 같은 성별이 적은 팀, 그래도 같으면 무작위)에 넣는다
+  addP(g) {
+    const n = ($('#newp')?.value || '').trim().replace(/\s+/g, ' '), p = people();
+    if (!n) return toast('추가할 이름을 먼저 적으세요');
+    if (p.some(x => x.n === n)) return toast('이미 있는 이름입니다. 구별되게 적어 주세요');
+    setPeople([...p, { n, g }]);
+    if (!S.order.length) return;
+    const cnt = t => S.roster[t].length, gc = t => p.filter(x => x.g === g && S.roster[t].includes(label(x))).length;
+    const d = cnt('b') - cnt('w') || gc('b') - gc('w') || Math.random() - .5, t = d < 0 ? 'b' : 'w';
+    stopRev(); S.order.push({ n, c: false, t }); S.roster[t].push(n);
+    toast(`${n} 님을 추가했습니다. 스페이스바로 팀을 공개하세요`);
+  },
+  move(a) { const [t, i] = a.split(','), n = S.roster[t].splice(+i, 1)[0], o = S.order.find(x => x.n === n); S.roster[other(t)].push(n); if (o) o.t = other(t); },
   pool(p) { S.pool = p; },
   resetPool() { if (confirm('이 목록을 처음 문제로 되돌릴까요? 직접 고친 내용은 사라집니다.')) delete S.custom[S.pool]; },
   mute() { S.mute = !S.mute; }, single() { S.single = !S.single; },
   resetScore() { if (confirm('점수와 진행 기록, 나온 문제 기록을 지울까요? 팀 명단과 고친 문제는 남습니다.')) { S.pts = { b: 0, w: 0 }; S.log = []; S.used = {}; S.g = null; S.t = null; S.finalPts = 200; } }
 };
-const NOSNAP = ['pause', 'mute', 'single', 'pool', 'cfg', 'sample', 'resetPool', 'flag', 'names'];
+const NOSNAP = ['pause', 'mute', 'single', 'pool', 'cfg', 'sample', 'resetPool', 'flag', 'names', 'del'];
 function act(name, arg) {
   document.activeElement && document.activeElement.tagName === 'BUTTON' && document.activeElement.blur();
   if (name === 'undo') return undo();
-  if (!NOSNAP.includes(name)) snap();
+  if (!NOSNAP.includes(name)) { snap(); if (name === 'addP') hist[hist.length - 1].withNames = true; }
   const before = NOSNAP.includes(name) ? null : JSON.stringify(S);
   ACT[name](arg);
   if (before && before === JSON.stringify(S)) hist.pop();
@@ -361,10 +375,10 @@ function panelHTML() {
     case 'draw': {
       const p = people(), n = p.filter(x => !x.mc).length;
       const btns = S.order.length ? (drawn() ? `<div class="row">${B('첫 게임 고르러 가기', 'go', 'menu', 'go', 'Space')}</div>` : `<div class="row">${B(`한 명 공개 (${S.shown}/${S.order.length})`, 'show1', '', 'go', 'Space')}${B('모두 공개', 'showAll', '', 'lg')}</div>`) : `<div class="row">${B('팀 섞기', 'drawTeams', '', 'go', 'Space')}</div>`;
-      return `<h3>팀 뽑기</h3>${btns}${S.order.length ? B('처음부터 다시 뽑기', 'drawTeams') : ''}
+      return `<h3>팀 뽑기</h3>${btns}<div class="row"><input id="newp" style="flex:1 1 140px;width:auto" placeholder="추가 인원 이름" aria-label="추가 인원 이름">${B('남 추가', 'addP', '남')}${B('여 추가', 'addP', '여')}</div>${S.order.length ? B('처음부터 다시 뽑기', 'drawTeams') : ''}
       ${drawn() ? `<p class="hint">이름을 누르면 상대 팀으로 옮깁니다. (${S.roster.b.length} 대 ${S.roster.w.length})</p>${['b', 'w'].map(t => `<div class="row">${S.roster[t].map((x, i) => `<button style="flex:none" class="t${t}" onclick="act('move','${t},${i}')">${esc(x)}</button>`).join('')}</div>`).join('')}` : ''}
-      ${S.order.length ? '' : `<p><b>팀원 ${n}명</b> (${Math.ceil(n / 2)} 대 ${Math.floor(n / 2)}) · 사회자 ${p.length - n}명<br><span class="hint">남/여를 누르면 성비를 맞춥니다. 안 눌러도 됩니다. <b>사회자</b>를 누르면 팀에서 빠집니다.</span></p>
-      <div class="ppl">${p.map((x, i) => `<div class="${x.mc ? 'off' : ''}"><span>${esc(label(x))}</span>${['남', '여'].map(k => `<button aria-pressed="${x.g === k}" onclick="act('flag','${i},${k}')">${k}</button>`).join('')}<button aria-pressed="${x.mc}" onclick="act('flag','${i},mc')">사회자</button></div>`).join('')}</div>
+      ${S.order.length ? '' : `<p><b>팀원 ${n}명</b> (${Math.ceil(n / 2)} 대 ${Math.floor(n / 2)}) · 사회자 ${p.length - n}명 · 남 ${p.filter(x => !x.mc && x.g === '남').length} 여 ${p.filter(x => !x.mc && x.g === '여').length}<br><span class="hint">남/여를 누르면 성비를 맞춥니다. 안 눌러도 됩니다. <b>사회자</b>를 누르면 팀에서 빠집니다.</span></p>
+      <div class="ppl">${p.map((x, i) => `<div class="${x.mc ? 'off' : ''}"><span>${esc(label(x))}</span>${['남', '여'].map(k => `<button aria-pressed="${x.g === k}" onclick="act('flag','${i},${k}')">${k}</button>`).join('')}<button aria-pressed="${x.mc}" onclick="act('flag','${i},mc')">사회자</button><button aria-label="${esc(x.n)} 삭제" onclick="act('del','${i}')">✕</button></div>`).join('')}</div>
       <details ${p.length ? '' : 'open'}><summary>명단 직접 고치기</summary><p class="hint">한 줄에 한 명. 이름 뒤에 남, 여, 코치, 사회자를 붙일 수 있습니다.</p><textarea oninput="S.names=this.value;save()" placeholder="김테니 여&#10;박라켓 남">${esc(S.names)}</textarea>${B('명단 적용', 'names', '', 'lg')}</details>`}`;
     }
     case 'menu': return `<h3>게임 고르기</h3><table>${Object.entries(GAMES).map(([id, G], i) => `<tr><td>${B(`${i + 1}. ${G.title}${S.log.some(x => x.id === id) ? ' (완료)' : ''}`, 'game', id, 'lg')}</td></tr>`).join('')}</table>
@@ -445,7 +459,7 @@ ACT.importF = () => { const i = document.createElement('input'); i.type = 'file'
 
 function key(e) {
   const tg = e.target.tagName, typing = tg === 'INPUT' || tg === 'TEXTAREA';
-  if (typing) { if (tg === 'INPUT' && e.key === 'Enter') { e.preventDefault(); act('next'); } return; }
+  if (typing) { if (tg === 'INPUT' && e.key === 'Enter' && S.screen === 'game') { e.preventDefault(); act('next'); } return; }
   if (e.repeat || e.altKey || e.metaKey || (e.ctrlKey && e.code !== 'KeyZ')) return;
   const g = S.g, game = S.screen === 'game' && g, c = e.code;
   if (c === 'KeyZ') { e.preventDefault(); return undo(); }
