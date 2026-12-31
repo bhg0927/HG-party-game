@@ -101,6 +101,7 @@ button:focus-visible{outline:3px solid var(--ball)}
 main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(360px,1fr);min-height:0}
 #left{padding:14px;overflow:auto;min-width:0}
 #left .stagebox{aspect-ratio:16/9;border-radius:8px}
+#yt{margin-top:12px}#yt[hidden]{display:none}#yt iframe{display:block;border:0;border-radius:8px}
 #script{margin-top:12px;font-size:18px;line-height:1.6;background:#2b1e19;border-radius:8px;padding:14px 18px}
 #script b{color:var(--ball)}
 #panel{padding:14px 18px 30px;overflow:auto;background:#241915;display:flex;flex-direction:column;gap:14px}
@@ -148,6 +149,7 @@ summary{cursor:pointer;padding:8px 0}
 <main>
   <section id="left">
     <div class="stagebox"><div class="stage" id="stage"></div></div>
+    <div id="yt" hidden><div id="ytp"></div></div>
     <div id="script"></div>
   </section>
   <aside id="panel"></aside>
@@ -520,7 +522,7 @@ if (S.g && S.g.phase === 'burning') S.g.phase = 'topic';
 if (S.g && S.g.phase === 'tenrun') S.g.phase = 'ten';
 function save() { if (PRESET.demo) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { saveOk = false; } }
 
-const lines = p => p === 'song' && AUD.size ? songList().map(x => x.key) : (S.custom[p] ?? DATA[p]).split('\n').map(x => x.trim()).filter(Boolean);
+const lines = p => p === 'song' && songs().length ? songs().map(x => x.key) : (S.custom[p] ?? DATA[p]).split('\n').map(x => x.trim()).filter(Boolean);
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; };
 function draw(pool, filter) {
   let all = lines(pool); if (filter) all = all.filter(filter);
@@ -532,7 +534,7 @@ function draw(pool, filter) {
 }
 const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 const chosung = (s, open = 0) => [...s].map((c, i) => { const n = c.charCodeAt(0) - 44032; return i < open || n < 0 || n > 11171 ? c : CHO[Math.floor(n / 588)]; }).join('');
-const cfg = (id, k) => { const v = S.cfg[id + k] ?? GAMES[id][k]; return id === 'song' && k === 'rounds' && AUD.size ? Math.min(v, AUD.size) : v; };
+const cfg = (id, k) => { const v = S.cfg[id + k] ?? GAMES[id][k]; return id === 'song' && k === 'rounds' && songs().length ? Math.min(v, songs().length) : v; };
 
 /* ---------- 소리 ---------- */
 let ac;
@@ -585,11 +587,79 @@ function idb(mode, fn) {
 async function loadSongs() {
   try { const o = await idb('readonly', st => { const m = []; st.openCursor().onsuccess = e => { const c = e.target.result; if (c) { m.push([c.key, c.value]); c.continue(); } }; return m; }); AUD.clear(); o.forEach(([k, v]) => AUD.set(k, v)); render(); } catch (e) {}
 }
-function stopSong() { clearTimeout(songTimer); player.pause(); }
+/* ---------- 유튜브 링크 노래 (제목 | 가수 | 링크 | 시작 초) ---------- */
+// 유튜브는 파일을 더블클릭해 연 화면(file://)에서는 재생을 막는다. 플레이어에 제목이 보이므로 한 화면 모드에서도 쓰지 않는다
+const ytWeb = /^https?:$/.test(location.protocol);
+let ytP = null, yt = null, ytNo = 0, ytTimer = 0, ytId = '', ytWait = null, ytChecking = false;
+const ytChk = new Map(); // 영상 번호 → 'ok' | 'slow' | 안 되는 이유
+const YTERR = { 2: '링크가 잘못됨', 5: '이 브라우저에서 재생 안 됨', 100: '삭제됐거나 비공개', 101: '외부 재생 금지 영상', 150: '외부 재생 금지 영상', 153: '인터넷 주소로 열어야 함' };
+const ytBad = x => ytChk.has(x.yt) && !['ok', 'slow'].includes(ytChk.get(x.yt));
+function ytRows() {
+  return (S.custom.song ?? DATA.song).split('\n').map(l => l.split('|').map(x => x.trim())).filter(p => p[0] && p[2]).map(([a, by, url, at]) => {
+    const m = url.match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|embed|live)\/)([\w-]{11})(?![\w-])/), t = url.match(/[?&](?:t|start)=(?:(\d+)m)?(\d+)?/);
+    return { a, by, yt: m ? m[1] : '', at: at ? parseFloat(at) || 0 : t ? (+t[1] || 0) * 60 + (+t[2] || 0) : 0, key: `${a} | ${by}` };
+  });
+}
+// 지금 틀 수 있는 노래: 음원 파일이 먼저, 같은 곡이 없으면 유튜브
+function songs() {
+  const f = songList(), k = new Set(f.map(x => x.key));
+  return ytWeb && !S.single ? [...f, ...ytRows().filter(x => x.yt && !ytBad(x) && !k.has(x.key) && k.add(x.key))] : f;
+}
+const songNow = () => S.g && S.g.item && songs().find(x => x.key === S.g.item.key);
+function ytInit() {
+  return ytP ||= new Promise((ok, no) => {
+    const fail = () => { clearTimeout(late); ytP = null; no(new Error('net')); }, late = setTimeout(fail, 15000);
+    const make = () => new YT.Player('ytp', { width: 356, height: 200, playerVars: { rel: 0, playsinline: 1, disablekb: 1 }, events: {
+      onReady: e => { clearTimeout(late); yt = e.target; ok(yt); },
+      onStateChange: e => { if (e.data === 1 && ytWait) ytWait('ok'); },
+      onError: e => { const m = YTERR[e.data] || '재생 오류 ' + e.data; if (ytWait) return ytWait(m); if (ytId) ytChk.set(ytId, m); toast(`유튜브: ${m}. [문제 바꾸기]를 누르세요`); }
+    } });
+    if (window.YT && YT.Player) return make();
+    window.onYouTubeIframeAPIReady = make;
+    const e = document.createElement('script'); e.src = 'https://www.youtube.com/iframe_api'; e.onerror = fail; document.head.append(e);
+  });
+}
+const ytNet = () => toast('유튜브에 연결하지 못했습니다. 인터넷을 확인하세요');
+function stopSong() { clearTimeout(songTimer); player.pause(); ytNo++; clearInterval(ytTimer); if (yt && [1, 3].includes(yt.getPlayerState())) yt.pauseVideo(); }
+function playYt(x, sec) {
+  const n = ytNo;
+  ytInit().then(p => {
+    if (n !== ytNo) return;
+    S.mute ? p.mute() : (p.unMute(), p.setVolume(100));
+    if (ytId !== x.yt) { ytId = x.yt; p.loadVideoById({ videoId: x.yt, startSeconds: x.at }); }
+    else { if (sec) p.seekTo(x.at, true); p.playVideo(); }
+    // 광고나 끊김 시간은 빼고, 노래가 실제로 나간 시간만 센다
+    if (!sec) return;
+    let run = 0, last = Date.now();
+    ytTimer = setInterval(() => { const now = Date.now(); if (p.getPlayerState() === 1 && p.getCurrentTime() >= x.at - 1) run += now - last; last = now; if (run >= sec * 1000) stopSong(); }, 50);
+  }).catch(ytNet);
+}
+// 문제가 뜰 때 영상을 미리 걸어 둔다
+function cueYt() {
+  const x = songNow(); if (!x || !x.yt) return;
+  const n = ytNo; ytInit().then(p => { if (n === ytNo && ytId !== x.yt) { ytId = x.yt; p.cueVideoById({ videoId: x.yt, startSeconds: x.at }); } }).catch(ytNet);
+}
+async function checkYt() {
+  if (ytChecking) return;
+  const list = ytRows().filter(x => x.yt); if (!list.length) return toast('먼저 유튜브 링크를 넣으세요');
+  stopSong(); ytChecking = true; const on = () => ytChecking && S.screen === 'game' && S.g && S.g.id === 'song' && S.g.phase === 'intro';
+  try {
+    const p = await ytInit();
+    for (const x of list) {
+      if (!on()) break;
+      const m = await new Promise(ok => { const t = setTimeout(() => ok('slow'), 12000); ytWait = v => { clearTimeout(t); ok(v); }; ytId = x.yt; p.mute(); p.loadVideoById({ videoId: x.yt, startSeconds: x.at }); });
+      ytWait = null; p.pauseVideo(); ytChk.set(x.yt, m); render();
+    }
+    if (on()) toast(`점검 끝: ${list.filter(x => ytChk.get(x.yt) === 'ok').length}/${list.length}곡 재생됨`);
+  } catch (e) { ytNet(); }
+  ytWait = null; ytChecking = false; ytId = ''; render();
+}
 function playSong(sec) {
-  const x = S.g && S.g.item && songList().find(y => y.key === S.g.item.key); if (!x) return;
+  const x = songNow(); if (!x) return;
+  stopSong();
+  if (x.yt) return playYt(x, sec);
   if (songKey !== x.f) { if (songUrl) URL.revokeObjectURL(songUrl); player.src = songUrl = URL.createObjectURL(AUD.get(x.f)); songKey = x.f; }
-  stopSong(); player.muted = S.mute; if (sec) player.currentTime = 0;
+  player.muted = S.mute; if (sec) player.currentTime = 0;
   player.play().then(() => { if (sec) songTimer = setTimeout(stopSong, sec * 1000); }).catch(e => { if (e.name !== 'AbortError') toast('이 파일은 재생할 수 없습니다. MP3 파일인지 확인하세요'); });
 }
 
@@ -678,7 +748,7 @@ function newRound(g) {
   if (g.kind === 'timed') { g.gb = g.gw = ''; g.phase = 'tready'; S.t = null; }
   if (g.kind === 'bomb') { g.q = draw('bomb'); g.phase = 'topic'; }
   if (g.kind === 'quiz') {
-    { const p = draw('song').split('|').map(x => x.trim()); g.item = { a: p[0], by: p[1] || '', key: `${p[0]} | ${p[1] || ''}` }; stopSong(); }
+    { const p = draw('song').split('|').map(x => x.trim()); g.item = { a: p[0], by: p[1] || '', key: `${p[0]} | ${p[1] || ''}` }; stopSong(); cueYt(); }
     g.open = 0; g.phase = 'q'; g.who = null;
   }
 }
@@ -700,6 +770,7 @@ const ACT = {
     const g = S.g; if (!g) return;
     if (g.phase === 'pick') { g.phase = 'intro'; snd.fan(); }
     else if (g.phase === 'intro') {
+      if (ytChecking) return toast('링크 점검이 끝난 뒤 시작하세요');
       g.sample = false;
       if (g.kind === 'turn') g.phase = g.id === 'face' ? 'choose' : 'ready';
       else newRound(g);
@@ -734,6 +805,7 @@ const ACT = {
   quiz(t) { const g = S.g; if (g.phase !== 'q') return; stopSong(); if (t) { g.raw[t]++; g.who = t; snd.ok(); } else { g.who = null; snd.no(); } g.phase = 'a'; },
   open() { S.g.open++; },
   clip(n) { playSong(+n); }, songOn() { playSong(0); }, songOff() { stopSong(); },
+  ytEdit() { S.pool = 'song'; ACT.go('edit'); }, ytCheck() { checkYt(); },
   songSwap() { S.songSwap = !S.songSwap; },
   addSongs() {
     const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = 'audio/*,.mp3,.m4a,.wav,.ogg'; i.style.display = 'none'; $('#songFile')?.remove(); i.id = 'songFile'; document.body.append(i);
@@ -930,7 +1002,7 @@ function panelHTML() {
     case 'final': return `<h3>최종 발표</h3>${S.fin === 0 ? B('두구두구 발표!', 'reveal', '', 'go', 'Space') : ''}${S.fin === 2 && S.pts.b === S.pts.w ? B('10초 맞히기로 결판', 'go', 'ten', 'go') : ''}`;
     case 'ten': return `<h3>10초 맞히기</h3><p class="mconly">두 대표가 눈을 감고 "스톱!"을 외치면 그 팀 버튼을 누르세요.</p>${g.phase === 'tenrun' ? `<div class="row">${B('청팀 스톱', 'tenHit', 'b', 'lg tb', 'F')}${B('백팀 스톱', 'tenHit', 'w', 'lg tw', 'J')}</div>` : B(g.phase === 'ten' ? '시작' : '다시 하기', 'tenGo', '', 'go', 'Space')}${g.phase === 'tenend' ? B('점수판으로', 'go', 'score') : ''}`;
     case 'edit': return `<h3>문제 편집</h3><div class="row">${Object.entries(POOLS).map(([k, l]) => `<button style="flex:none;${S.pool === k ? 'background:#b9482b' : ''}" onclick="act('pool','${k}')">${l}</button>`).join('')}</div>
-      <p class="hint">한 줄에 한 문제. 바로 저장됩니다.${S.pool === 'song' ? '<br><b>제목 | 가수</b> 형식' : S.pool === 'cho' ? '<br><b>분류 | 정답</b> 형식' : ''}</p>
+      <p class="hint">한 줄에 한 문제. 바로 저장됩니다.${S.pool === 'song' ? '<br><b>제목 | 가수 | 유튜브 링크 | 시작 초</b> 형식. 링크와 시작 초는 없어도 됩니다. 예: 겁쟁이 | 버즈 | https://youtu.be/… | 12<br>다 넣었으면 게임 → 전주 듣고 노래 맞히기에서 [링크 모두 점검]을 누르세요.' : S.pool === 'cho' ? '<br><b>분류 | 정답</b> 형식' : ''}</p>
       <textarea style="flex:1" oninput="S.custom[S.pool]=this.value;save()">${esc(S.custom[S.pool] ?? DATA[S.pool])}</textarea><div class="row">${B('처음 문제로 되돌리기', 'resetPool')}</div>
       <div class="row">${B('문제와 명단 내보내기', 'exportF')}${B('가져오기', 'importF')}</div>${B('점수와 진행 기록 초기화', 'resetScore')}`;
     case 'game': if (g && GAMES[g.id]) return gamePanel(g);
@@ -939,9 +1011,15 @@ function panelHTML() {
 }
 const nameBox = g => S.roster.b.length ? `<details class="mconly" ${['b', 'w'].some(t => rep(g, t)) ? 'open' : ''}><summary>대표 이름도 TV에 띄우기 (선택)</summary><p class="hint">숫자는 지금까지 나온 횟수입니다.</p>${['b', 'w'].map(t => `<div class="row" style="margin:6px 0">${S.roster[t].map((n, i) => `<button style="flex:none" class="${repsOf(g.id, t).includes(n) ? '' : 't' + t}" aria-pressed="${repsOf(g.id, t).includes(n)}" onclick="act('pick','${t},${i}')">${esc(n)} ${times(n, t)}</button>`).join('')}</div>`).join('')}</details>` : '';
 const endBtn = () => `<div class="row">${B('여기서 끝내고 결과 보기', 'endNow')}</div>`;
-const songBox = () => `${step('들려줄 시간(초)', 'song', 'clip', 1, 1)}<div class="mconly" style="display:grid;gap:8px"><p><b>노래 파일 ${AUD.size}곡</b><br><span class="hint">${AUD.size ? '이 곡들만 무작위로 나옵니다. 아래 제목이 맞는지 확인하세요.' : '파일 이름을 "제목 - 가수.mp3"로 해 두면 정답이 자동으로 들어갑니다. 넣지 않으면 휴대폰으로 틀 곡 이름만 알려 줍니다.'}</span></p>
+const ytBox = () => {
+  const l = ytRows();
+  return `<p><b>유튜브 링크 ${l.length}곡</b><br><span class="hint">${ytWeb ? '링크를 넣은 곡과 노래 파일만 무작위로 나옵니다. 영상은 이 노트북 화면에만 보입니다.' : '<b>지금은 유튜브를 쓸 수 없습니다.</b> 더블클릭으로 연 파일에서는 유튜브가 재생을 막습니다. 인터넷 주소의 진행용 페이지로 여세요.'}</span></p>
+  <div class="row">${B('유튜브 링크 넣기', 'ytEdit', '', 'lg')}${ytWeb && l.length ? B(ytChecking ? '점검 중…' : '링크 모두 점검', 'ytCheck', '', 'lg') : ''}</div>
+  ${l.length ? `<table>${l.map(x => `<tr><td>${esc(x.a)}</td><td>${x.at}초부터</td><td>${!x.yt ? '⚠ 링크를 읽을 수 없음' : !ytChk.has(x.yt) ? '점검 전' : ytChk.get(x.yt) === 'ok' ? '✓ 재생됨' : ytChk.get(x.yt) === 'slow' ? '? 응답 늦음 (광고나 인터넷)' : '⚠ ' + ytChk.get(x.yt) + ', 문제에서 뺌'}</td></tr>`).join('')}</table>` : ''}`;
+};
+const songBox = () => `${step('들려줄 시간(초)', 'song', 'clip', 1, 1)}<div class="mconly" style="display:grid;gap:8px"><p><b>노래 파일 ${AUD.size}곡</b><br><span class="hint">${AUD.size ? '아래 제목이 맞는지 확인하세요.' : '파일 이름을 "제목 - 가수.mp3"로 해 두면 정답이 자동으로 들어갑니다. 파일도 유튜브 링크도 없으면 휴대폰으로 틀 곡 이름만 알려 줍니다.'}</span></p>
   <div class="row">${B('노래 파일 넣기', 'addSongs', '', 'lg')}${AUD.size ? B('제목과 가수 바꾸기', 'songSwap') + B('모두 빼기', 'clearSongs') : ''}</div>
-  ${AUD.size ? `<table>${songList().map(x => `<tr><td>${esc(x.a)}</td><td>${esc(x.by) || '가수 없음'}</td></tr>`).join('')}</table>` : ''}</div>`;
+  ${AUD.size ? `<table>${songList().map(x => `<tr><td>${esc(x.a)}</td><td>${esc(x.by) || '가수 없음'}</td></tr>`).join('')}</table>` : ''}${ytBox()}</div>`;
 function gamePanel(g) {
   const G = GAMES[g.id], h = `<h3>${S.single && g.phase === 'pick' ? '비밀 게임' : G.title}</h3>`, N = (l, extra = '') => `<div class="row">${B(l, 'next', '', 'go', 'Space')}</div>${extra}`;
   if (g.phase === 'pick') return h + `<p class="mconly">아직 TV에는 게임 이름이 안 보입니다. 문구는 바로 고칠 수 있고, 비워 두면 인원만 나옵니다.</p>
@@ -963,8 +1041,8 @@ function gamePanel(g) {
   if (g.phase === 'topic') return h + ans(g.q, '주제') + N('폭탄 점화', B('주제 바꾸기', 'skipQ'));
   if (g.phase === 'burning') return h + ans(g.q, '주제') + `<p class="mconly">35~80초 사이에 터집니다. 같은 답이 나오면 다시 말하게 하세요.</p>` + B('멈추고 다시', 'cancelBomb');
   if (g.phase === 'boom') return h + `<p>공을 들고 있던 팀은?</p><div class="row">${B('청팀', 'held', 'b', 'lg tb', 'F')}${B('백팀', 'held', 'w', 'lg tw', 'J')}</div>`;
-  if (g.phase === 'q') return h + ans(g.item.a + (g.item.by ? ` (${g.item.by})` : ''), g.id === 'song' && !AUD.size ? '이 노래를 휴대폰으로 틀어 주세요' : '정답') + (g.id === 'song' && AUD.size ? `<div class="row">${B(`전주 ${cfg('song', 'clip')}초 듣기`, 'clip', cfg('song', 'clip'), 'go', 'Space')}${B(`${cfg('song', 'clip') * 2}초 듣기`, 'clip', cfg('song', 'clip') * 2, 'lg')}${B('멈춤', 'songOff', '', 'lg')}</div>` : '') + `<div class="row">${B('청팀 정답', 'quiz', 'b', 'lg tb', 'F')}${B('백팀 정답', 'quiz', 'w', 'lg tw', 'J')}</div><div class="row">${g.id === 'song' && !g.open ? B('가수 힌트', 'open', '', '', 'V') : ''}${B('아무도 못 맞힘', 'quiz', '', '', 'X')}${B('문제 바꾸기', 'skipQ')}</div>` + (g.round ? endBtn() : '');
-  if (g.phase === 'tshow' || g.phase === 'boomed' || g.phase === 'a') return h + N(settled(g) ? '결과 보기' : g.kind === 'quiz' ? '다음 문제' : '다음 판', g.id === 'song' && AUD.size ? `<div class="row">${B('노래 계속 듣기', 'songOn', '', 'lg')}${B('멈춤', 'songOff', '', 'lg')}</div>` : '') + (g.kind === 'timed' && !g.win ? `<div class="row">${B('동점 판 무효, 다시 하기', 'redo', '', 'lg')}</div>` : '') + (settled(g) ? `<div class="row">${B(g.kind === 'quiz' ? '한 문제 더' : '한 판 더', 'more', '', 'lg')}</div>` : endBtn());
+  if (g.phase === 'q') return h + ans(g.item.a + (g.item.by ? ` (${g.item.by})` : ''), g.id === 'song' && !songNow() ? '이 노래를 휴대폰으로 틀어 주세요' : '정답') + (g.id === 'song' && songNow() ? `<div class="row">${B(`전주 ${cfg('song', 'clip')}초 듣기`, 'clip', cfg('song', 'clip'), 'go', 'Space')}${B(`${cfg('song', 'clip') * 2}초 듣기`, 'clip', cfg('song', 'clip') * 2, 'lg')}${B('멈춤', 'songOff', '', 'lg')}</div>` : '') + `<div class="row">${B('청팀 정답', 'quiz', 'b', 'lg tb', 'F')}${B('백팀 정답', 'quiz', 'w', 'lg tw', 'J')}</div><div class="row">${g.id === 'song' && !g.open ? B('가수 힌트', 'open', '', '', 'V') : ''}${B('아무도 못 맞힘', 'quiz', '', '', 'X')}${B('문제 바꾸기', 'skipQ')}</div>` + (g.round ? endBtn() : '');
+  if (g.phase === 'tshow' || g.phase === 'boomed' || g.phase === 'a') return h + N(settled(g) ? '결과 보기' : g.kind === 'quiz' ? '다음 문제' : '다음 판', g.id === 'song' && songNow() ? `<div class="row">${B('노래 계속 듣기', 'songOn', '', 'lg')}${B('멈춤', 'songOff', '', 'lg')}</div>` : '') + (g.kind === 'timed' && !g.win ? `<div class="row">${B('동점 판 무효, 다시 하기', 'redo', '', 'lg')}</div>` : '') + (settled(g) ? `<div class="row">${B(g.kind === 'quiz' ? '한 문제 더' : '한 판 더', 'more', '', 'lg')}</div>` : endBtn());
   return h;
 }
 function scriptHTML() {
@@ -985,7 +1063,8 @@ function drawStage() {
   if (tvOpen()) { const e = tv.document.getElementById('stage'); if (tv.lastStage !== h) { e.innerHTML = h; tv.lastStage = h; } }
 }
 function render() {
-  if (!(S.screen === 'game' && S.g && S.g.id === 'song' && (S.g.phase === 'q' || S.g.phase === 'a'))) stopSong();
+  if (!(S.screen === 'game' && S.g && S.g.id === 'song' && (S.g.phase === 'q' || S.g.phase === 'a' || (ytChecking && S.g.phase === 'intro')))) stopSong();
+  $('#yt').hidden = !(yt || ytP) || S.single || !(S.screen === 'game' && S.g && S.g.id === 'song');
   document.body.className = 'mc' + (S.single && !['edit', 'draw', 'title'].includes(S.screen) ? ' single' : '');
   drawStage();
   $('#nav').innerHTML = [['title', '처음'], ['draw', '팀 뽑기'], ['menu', '게임'], ['score', '점수판'], ['final', '최종 발표'], ['edit', '문제 편집']].map(([k, l]) => `<button class="${S.screen === k || (k === 'menu' && S.screen === 'game') ? 'on' : ''}" onclick="act('go','${k}')">${l}</button>`).join('') +
@@ -1041,6 +1120,8 @@ function key(e) {
 }
 if (!PRESET.demo) {
 document.onkeydown = key;
+// 유튜브 화면을 클릭한 뒤에도 단축키가 듣도록 조작 권한을 되찾는다
+window.addEventListener('blur', () => setTimeout(() => { if (document.activeElement && document.activeElement.tagName === 'IFRAME') { document.activeElement.blur(); window.focus(); } }, 300));
 loadSongs();
 window.onresize = () => fit(document);
 window.onpagehide = () => { save(); if (tvOpen()) tv.close(); };
