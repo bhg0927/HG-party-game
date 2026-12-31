@@ -1,6 +1,6 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const T = { b: '청팀', w: '백팀' }, other = t => t === 'b' ? 'w' : 'b';
+const T = { b: '오렌지팀', w: '그린팀' }, other = t => t === 'b' ? 'w' : 'b';
 const KEY = 'orakgwan-v1';
 
 const GAMES = {
@@ -37,7 +37,7 @@ const GAMES = {
     rules: ['바닥에 컵 40개, 절반은 세우고 절반은 엎기', '한 팀은 세우기만, 한 팀은 엎기만! 30초', '끝나고 더 많이 남은 팀이 1점, 판마다 역할 교대'],
     script: '전원 다 나오세요! 30초 동안 쉬지 않고 뒤집습니다. 컵을 던지거나 들고 있으면 반칙, 부딪히지 않게 조심!', prep: '종이컵 40개' },
   bomb: { title: '시한폭탄', kind: 'bomb', off: true, rounds: 5,
-    rules: ['청팀 백팀 번갈아 둥글게 앉기', '주제에 맞는 답을 말하고 공 넘기기', '터질 때 공을 든 팀이 지고, 상대 팀이 1점'],
+    rules: ['오렌지팀 그린팀 번갈아 둥글게 앉기', '주제에 맞는 답을 말하고 공 넘기기', '터질 때 공을 든 팀이 지고, 상대 팀이 1점'],
     script: '언제 터질지는 저도 모릅니다. 답을 말해야 공을 넘길 수 있고, 이미 나온 답은 안 돼요. 공은 던지지 말고 건네 주세요!', prep: '말랑한 공 1개' },
   mix: { title: '총정리 릴레이', kind: 'turn', off: true, sec: 120, turns: 2, pass: 3, squad: 99,
     rules: ['팀 전원이 한 줄로 서기', '두 글자, 초성, 인물 사진이 섞여 나온다', '맞히거나 통과하면 다음 사람! 2분 동안 많이 맞히기'],
@@ -271,7 +271,7 @@ function startGame(id) {
   S.g = { id, kind: G.kind, phase: G.need ? 'pick' : 'intro', ask: G.ask ? shuffle(G.ask)[0] : '', raw: { b: 0, w: 0 }, turn: 0, round: 0, first: Object.keys(GAMES).indexOf(id) % 2 ? 'b' : 'w' };
   S.t = null; bomb = null; S.screen = 'game';
 }
-// 청-백-백-청 순서로 공평하게
+// 오렌지-그린-그린-오렌지 순서로 공평하게
 const turnTeam = g => [g.first, other(g.first), other(g.first), g.first][g.turn % 4];
 // 대표 이름은 적어도 되고 안 적어도 된다. 적으면 TV에 이름이 나온다
 const repsOf = (id, t) => ((S.reps[id] || {})[t] || []).filter(n => S.roster[t].includes(n));
@@ -445,34 +445,53 @@ function act(name, arg) {
   if (before && before === JSON.stringify(S)) hist.pop();
   render();
 }
-function toast(m) { const e = document.createElement('div'); e.textContent = m; e.setAttribute('role', 'status'); e.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#dcf53c;color:#1d1512;padding:14px 24px;border-radius:8px;font-weight:700;z-index:9'; document.body.append(e); setTimeout(() => e.remove(), 2200); }
+function toast(m) { const e = document.createElement('div'); e.textContent = m; e.setAttribute('role', 'status'); e.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#f5f5f5;color:#1f2421;padding:14px 24px;border-radius:8px;font-weight:700;z-index:9'; document.body.append(e); setTimeout(() => e.remove(), 2200); }
 
 /* ---------- TV 화면 ---------- */
 const tag = t => `<span class="tag ${t}">${T[t]}</span>`;
-const board = (b, w) => `<div class="board"><div class="name b">청팀</div><div class="num">${b}</div><div class="name w">백팀</div><div class="num">${w}</div></div>`;
+const fitN = n => { const l = String(n).length; return l > 3 ? ` style="--n:${l > 4 ? 240 : 290}px"` : ''; };
+const board = (b, w) => `<div class="board"><div class="name b">오렌지팀</div><div class="num b"${fitN(b)}>${b}</div><div class="name w">그린팀</div><div class="num w"${fitN(w)}>${w}</div></div>`;
 const wsize = s => s.length > 12 ? 's' : s.length > 7 ? 'm' : '';
-const confetti = () => '<div class="confetti">' + Array.from({ length: 40 }, (_, i) => `<i style="left:${(i * 47) % 100}%;background:${['#dcf53c', '#1f5fd6', '#fffaf0'][i % 3]};animation-duration:${2.5 + i % 7 * .4}s;animation-delay:-${i % 11 * .35}s"></i>`).join('') + '</div>';
+const confetti = () => '<div class="confetti">' + Array.from({ length: 40 }, (_, i) => `<i style="left:${(i * 47) % 100}%;background:${['#f5f5f5', '#1f2421', '#a7a8aa'][i % 3]};animation-duration:${2.5 + i % 7 * .4}s;animation-delay:-${i % 11 * .35}s"></i>`).join('') + '</div>';
 const topbar = (l, m, r) => `<div class="top"><span>${l}</span><span class="mid">${m}</span><span>${r}</span></div>`;
-const rawbar = (g, m) => topbar(`청팀 ${g.raw.b}`, m, `백팀 ${g.raw.w}`);
+const rawbar = (g, m) => topbar(`오렌지팀 ${g.raw.b}`, m, `그린팀 ${g.raw.w}`);
 const full = (h, c = '') => `<div class="full ${c}">${h}</div>`;
 const pairTiles = (w, back) => `<div class="tiles pop">${[...w].map((c, i) => i < 2 !== !!back ? `<div>${esc(c)}</div>` : '<div class="q">?</div>').join('')}</div>`;
 const photo = n => `<img class="photo" alt="인물 사진" src="${FACES[n] || ''}">`;
 const tiles = w => `<div class="tiles pop">${[...w].map((c, i) => `<div>${esc(c)}<i>${i + 1}번</i></div>`).join('')}</div>`;
 const wordView = (id, w, back) => id === 'unison' ? tiles(w) : id === 'pair' ? pairTiles(w, back) : id === 'face' ? photo(w) : id === 'cho' ? `<div class="word ${wsize(w)} pop">${esc(chosung(w))}</div>` : `<div class="word ${wsize(w)} pop">${esc(w)}</div>`;
 
-function stageHTML() {
+// 장면마다 바탕을 고른다: 차례이거나 이긴 팀이 있으면 그 팀 색, 아니면 두 색 반반
+function backdrop() {
+  const g = S.g, more = (a, b) => a === b ? null : a > b ? 'b' : 'w';
+  if (S.screen === 'draw') return rev ? (rev.spin ? 'split plate' : rev.t) : S.order.length ? 'split open' : 'split plate';
+  if (S.screen === 'menu') return 'split plate';
+  if (S.screen === 'final') return S.fin < 2 ? 'split plate' : more(S.pts.b, S.pts.w) || 'split open';
+  if (S.screen === 'ten') return g.phase === 'tenend' ? 'split open' : 'split plate';
+  if (S.screen !== 'game' || !g || !GAMES[g.id]) return 'split open';
+  const p = g.phase;
+  if (p === 'intro') return SHOW[g.id] && !g.sample ? 'gray' : 'split plate';
+  if (p === 'result') return winner(g) || 'split open';
+  if (p === 'pick' || p === 'choose') return 'split plate';
+  if (g.kind === 'turn') return turnTeam(g) + (p === 'play' ? ' plate bar' : '');
+  if (g.kind === 'timed') return GAMES[g.id].solo && p !== 'tshow' ? soloTeam(g) : p === 'tend' ? 'split plate' : 'split open';
+  if (p === 'boomed') return g.win;
+  return p === 'a' && g.who ? g.who : 'split plate';
+}
+const stageHTML = () => `<div class="scene ${backdrop()}">${sceneHTML()}</div>`;
+function sceneHTML() {
   const g = S.g;
   switch (S.screen) {
     case 'draw': {
       if (rev) return rev.spin ? full(`<div class="sub">${rev.c ? '가장 먼저, 우리 코치님은?' : `${S.shown}번째`}</div><h1 class="pop" style="font-size:${rev.n.length > 5 ? 200 : 300}px">${esc(rev.n)}</h1><div class="vs flick">${tag('b')}<span class="txt">?</span>${tag('w')}</div>`)
-        : `<div class="land ${rev.t}"><div class="pop"><div style="font-size:${rev.n.length > 5 ? 150 : 210}px">${esc(rev.n)}</div><div style="font-size:340px;line-height:1.15">${T[rev.t]}!</div></div></div>`;
-      if (!S.order.length) return full(`<h2>팀 뽑기</h2><div class="names all">${people().filter(x => !x.mc).map(x => `<span class="${label(x).length > 4 ? 'long' : ''}">${esc(label(x))}</span>`).join('')}</div><div class="sub">나는 청팀일까, 백팀일까?</div>`);
+        : `<div class="ghost" style="top:-130px">${`${T[rev.t]} `.repeat(3)}</div><div class="ghost" style="bottom:-130px">${`${T[rev.t]} `.repeat(3)}</div><div class="land"><div class="pop"><h1 style="font-size:${rev.n.length > 5 ? 220 : 360}px">${esc(rev.n)}</h1><div class="chip">${T[rev.t]}!</div></div></div>`;
+      if (!S.order.length) return full(`<h2>팀 뽑기</h2><div class="names all">${people().filter(x => !x.mc).map(x => `<span class="${label(x).length > 4 ? 'long' : ''}">${esc(label(x))}</span>`).join('')}</div><div class="sub">나는 오렌지팀일까, 그린팀일까?</div>`);
       const done = drawn(), sh = t => done ? S.roster[t] : S.order.slice(0, S.shown).filter(x => x.t === t).map(x => x.n);
       return full(`<div class="duo">${['b', 'w'].map(t => `<div class="${t}"><div style="font-size:110px;line-height:1.1">${T[t]} <span style="font-size:64px">${sh(t).length}명</span></div><div class="names" style="min-height:560px;align-content:start">${sh(t).map(x => `<span class="${x.length > 4 ? 'long' : ''}">${esc(x)}</span>`).join('')}</div></div>`).join('')}</div>`);
     }
-    case 'menu': return full(S.log.length ? `<h2>다음 게임은?</h2><div class="cards">${S.log.map((l, i) => `<div class="done"><span>${i + 1}. ${GAMES[l.id].title}</span><b>${l.b === l.w ? '무승부' : l.b > l.w ? '청팀 승' : '백팀 승'}</b></div>`).join('')}<div><span>${gameNo()}. ???</span></div></div>` : `<div class="sub">첫 번째 게임</div><h1 style="font-size:420px">?</h1><div class="txt">무슨 게임일까요?</div>`);
-    case 'score': return full(`<div class="sub">지금 점수는</div><h2>몇 대 몇?</h2>${board(S.pts.b, S.pts.w)}`);
-    case 'break': return full(`<div class="sub">쉬는 시간</div><div class="big clock" style="font-size:230px">5:00</div>${board(S.pts.b, S.pts.w)}`);
+    case 'menu': return full(S.log.length ? `<h2>다음 게임은?</h2><div class="cards">${S.log.map((l, i) => `<div class="done"><span>${i + 1}. ${GAMES[l.id].title}</span><b>${l.b === l.w ? '무승부' : l.b > l.w ? '오렌지팀 승' : '그린팀 승'}</b></div>`).join('')}<div><span>${gameNo()}. ???</span></div></div>` : `<div class="sub">첫 번째 게임</div><h1 style="font-size:420px">?</h1><div class="txt">무슨 게임일까요?</div>`);
+    case 'score': return full(`<h2>몇 대 몇?</h2>${board(S.pts.b, S.pts.w)}`);
+    case 'break': return full(`<div class="sub">쉬는 시간</div><div class="clock" style="font-size:150px">5:00</div>${board(S.pts.b, S.pts.w)}`);
     case 'final': {
       if (S.fin < 2) return full(`<div class="sub">최종 점수는</div><h1 class="${S.fin ? 'boom' : ''}" style="font-size:340px">몇 대 몇!</h1>`);
       const w = S.pts.b === S.pts.w ? null : S.pts.b > S.pts.w ? 'b' : 'w';
@@ -486,11 +505,12 @@ function stageHTML() {
     }
     case 'game': if (g && GAMES[g.id]) return gameHTML(g);
   }
-  return full(PRESET.event ? `<div class="sub" style="font-size:84px">우당탕 오락관</div><h1 style="font-size:${PRESET.event.length > 12 ? 190 : 240}px;letter-spacing:0">${esc(PRESET.event)}</h1><div class="vs">${tag('b')}<span class="txt">대</span>${tag('w')}</div>` : `<div class="sub">테니스 동호회 1박 2일</div><h1>우당탕 오락관</h1><div class="vs">${tag('b')}<span class="txt">대</span>${tag('w')}</div>`);
+  const L = PRESET.logo, name = PRESET.event || '우당탕 오락관';
+  return full((L ? `<svg width="1300" viewBox="0 0 ${L.w} ${L.h * 3.36}">${['#fff', '#1f2421', '#fff'].map((c, i) => `<path transform="translate(0 ${L.h * 1.18 * i})" fill="${c}" d="${L.d}"/>`).join('')}</svg>` : `<div class="echo">${`<h1${name.length > 8 ? ' style="font-size:170px"' : ''}>${esc(name)}</h1>`.repeat(3)}</div>`) + `<div class="chip">${L ? esc(L.sub) : PRESET.event ? '우당탕 오락관' : '테니스 동호회 1박 2일'}</div><div style="height:90px"></div>`) + `<div class="home" style="left:90px">${T.b}</div><div class="home" style="right:90px;color:#fff">${T.w}</div>`;
 }
 function gameHTML(g) {
   const G = GAMES[g.id], tt = turnTeam(g);
-  if (g.phase === 'pick') return topbar(`${gameNo()}번째 게임`, '', '게임은 비밀') + full(`<div class="sub" style="font-size:76px">각 팀에서</div>${(g.ask || '').trim() ? `<div class="word" style="font-size:${g.ask.length > 22 ? 100 : 130}px;line-height:1.25;text-wrap:balance">${esc(g.ask)}</div>` : ''}<div class="vs"><span class="tag" style="background:var(--ball);color:var(--dark)">${cfg(g.id, 'need')}명</span><h2>나와 주세요!</h2></div>${['b', 'w'].some(t => rep(g, t)) ? `<div class="vs">${['b', 'w'].map(t => rep(g, t) ? `<span class="tag ${t}" style="font-size:54px;padding:10px 34px 14px">${esc(rep(g, t))}</span>` : '').join('')}</div>` : ''}`, 'under');
+  if (g.phase === 'pick') return topbar(`${gameNo()}번째 게임`, '', '게임은 비밀') + full(`<div class="sub" style="font-size:76px">각 팀에서</div>${(g.ask || '').trim() ? `<div class="word" style="font-size:${g.ask.length > 22 ? 100 : 130}px;line-height:1.25;text-wrap:balance">${esc(g.ask)}</div>` : ''}<div class="vs"><span class="tag inkd">${cfg(g.id, 'need')}명</span><h2>나와 주세요!</h2></div>${['b', 'w'].some(t => rep(g, t)) ? `<div class="vs">${['b', 'w'].map(t => rep(g, t) ? `<span class="tag ${t}" style="font-size:54px;padding:10px 34px 14px">${esc(rep(g, t))}</span>` : '').join('')}</div>` : ''}`, 'under');
   if (g.phase === 'intro') {
     if (g.sample) return topbar(G.title, '연습 문제', '') + full(wordView(g.id, G.sample), 'under');
     if (SHOW[g.id]) return `<div data-show="${g.id}">${SHOW[g.id](0)}</div>`;
@@ -500,7 +520,7 @@ function gameHTML(g) {
     const w = winner(g);
     return confetti() + full(`<div class="vs">${w ? tag(w) + '<h2>승리!</h2>' : '<h2>무승부!</h2>'}</div><div class="sub">${G.title}</div>${board(g.raw.b, g.raw.w)}`);
   }
-  if (g.phase === 'choose') return topbar(G.title, '', '') + full(`<h2>가위바위보!</h2><div class="sub">이긴 팀이 먼저 고르기</div><div class="vs">${Object.values(CATS).map(c => `<span class="tag" style="background:var(--dark);color:var(--ball);font-size:110px">${c}</span>`).join('')}</div>`, 'under');
+  if (g.phase === 'choose') return topbar(G.title, '', '') + full(`<h2>가위바위보!</h2><div class="sub">이긴 팀이 먼저 고르기</div><div class="vs">${Object.values(CATS).map(c => `<span class="tag inkd">${c}</span>`).join('')}</div>`, 'under');
   if (g.kind === 'turn') {
     if (g.phase === 'ready') { const q = repsOf(g.id, tt); return rawbar(g, `${nth(g)}번째 도전`) + full(`<div class="vs">${tag(tt)}<h2>준비!</h2></div>${!G.need ? '<div class="txt">팀 전원 한 줄로 서 주세요!</div>' : `<div class="txt">${q.map(esc).join(' · ') || '대표 앞으로!'}</div>${g.id === 'unison' ? '<div class="sub">나머지 팀원은 TV를 등지고 앉기</div>' : g.id === 'face' ? `<div class="sub">${CATS[faceCat(g)]}</div>` : ''}`}`, 'under'); }
     if (g.phase === 'end') return rawbar(g, G.title) + full(`<div class="vs">${tag(tt)}<h2>${G.quota ? `${g.got.length} / ${g.got.length + g.skip.length} 정답` : `${g.got.length}개 성공`}</h2></div><div class="txt"${g.got.length > 10 ? ` style="font-size:${g.got.length > 20 ? 36 : 44}px"` : ''}>${g.got.map(esc).join(' · ') || '다음엔 할 수 있다!'}</div>`, 'under');
@@ -556,11 +576,11 @@ function panelHTML() {
     case 'menu': return `<h3>게임 고르기</h3><table>${ON.map((id, i) => `<tr><td>${B(`${i + 1}. ${S.single ? '비밀 게임' : `${GAMES[id].title} <small style="font-weight:400;opacity:.8">${GAMES[id].need ? `팀당 ${cfg(id, 'need')}명` : '전원'}</small>`}${S.log.some(x => x.id === id) ? ' (완료)' : ''}`, 'game', id, 'lg')}</td></tr>`).join('')}</table>
       <details class="mconly"><summary>시간이 남으면: 뺀 게임</summary><div class="row">${OFF.map(id => B(GAMES[id].title, 'game', id)).join('')}</div></details>
       <div class="mconly"><p>결승 배점: <b>${S.finalPts}점</b> · 현재 점수 차 ${Math.abs(S.pts.b - S.pts.w)}점</p><div class="row">${B('−50', 'fpts', -50)}${B('+50', 'fpts', 50)}${B('역전 가능하게', 'comeback')}</div></div>${g && GAMES[g.id] && !g.applied ? B(`${GAMES[g.id].title} 이어하기`, 'resume') : ''}${B('비밀 미션 쪽지 인쇄', 'printM', '', 'mconly')}${B('10초 맞히기 (동점일 때)', 'go', 'ten')}`;
-    case 'score': return `<h3>점수판</h3><div class="row">${B('다음 게임 고르기', 'go', 'menu', 'go', 'Space')}</div><div class="row">${B('쉬는 시간 5분', 'go', 'break')}${B('최종 발표', 'go', 'final')}</div><table class="mconly">${S.log.map(l => `<tr><td>${GAMES[l.id].title}</td><td>청 ${l.b}</td><td>백 ${l.w}</td></tr>`).join('')}</table>`;
+    case 'score': return `<h3>점수판</h3><div class="row">${B('다음 게임 고르기', 'go', 'menu', 'go', 'Space')}</div><div class="row">${B('쉬는 시간 5분', 'go', 'break')}${B('최종 발표', 'go', 'final')}</div><table class="mconly">${S.log.map(l => `<tr><td>${GAMES[l.id].title}</td><td>오렌지 ${l.b}</td><td>그린 ${l.w}</td></tr>`).join('')}</table>`;
     case 'break': return `<h3>쉬는 시간</h3><div class="row">${B('일시정지 / 계속', 'pause', '', 'lg', 'P')}${B('게임 목록으로', 'go', 'menu', 'go', 'Space')}</div>`;
     case 'final': return `<h3>최종 발표</h3>${S.fin === 0 ? B('두구두구 발표!', 'reveal', '', 'go', 'Space') : ''}${S.fin === 2 && S.pts.b === S.pts.w ? B('10초 맞히기로 결판', 'go', 'ten', 'go') : ''}`;
-    case 'ten': return `<h3>10초 맞히기</h3><p class="mconly">두 대표가 눈을 감고 "스톱!"을 외치면 그 팀 버튼을 누르세요.</p>${g.phase === 'tenrun' ? `<div class="row">${B('청팀 스톱', 'tenHit', 'b', 'lg tb', 'F')}${B('백팀 스톱', 'tenHit', 'w', 'lg tw', 'J')}</div>` : B(g.phase === 'ten' ? '시작' : '다시 하기', 'tenGo', '', 'go', 'Space')}${g.phase === 'tenend' ? B('점수판으로', 'go', 'score') : ''}`;
-    case 'edit': return `<h3>문제 편집</h3><div class="row">${Object.entries(POOLS).map(([k, l]) => `<button style="flex:none;${S.pool === k ? 'background:#b9482b' : ''}" onclick="act('pool','${k}')">${l}</button>`).join('')}</div>
+    case 'ten': return `<h3>10초 맞히기</h3><p class="mconly">두 대표가 눈을 감고 "스톱!"을 외치면 그 팀 버튼을 누르세요.</p>${g.phase === 'tenrun' ? `<div class="row">${B('오렌지팀 스톱', 'tenHit', 'b', 'lg tb', 'F')}${B('그린팀 스톱', 'tenHit', 'w', 'lg tw', 'J')}</div>` : B(g.phase === 'ten' ? '시작' : '다시 하기', 'tenGo', '', 'go', 'Space')}${g.phase === 'tenend' ? B('점수판으로', 'go', 'score') : ''}`;
+    case 'edit': return `<h3>문제 편집</h3><div class="row">${Object.entries(POOLS).map(([k, l]) => `<button style="flex:none;${S.pool === k ? 'background:#f5f5f5;color:#1f2421' : ''}" onclick="act('pool','${k}')">${l}</button>`).join('')}</div>
       <p class="hint">한 줄에 한 문제. 바로 저장됩니다.${S.pool === 'song' ? '<br><b>제목 | 가수 | 유튜브 링크 | 시작 초</b> 형식. 링크와 시작 초는 없어도 됩니다. 예: 겁쟁이 | 버즈 | https://youtu.be/… | 12<br>다 넣었으면 게임 → 전주 듣고 노래 맞히기에서 [링크 모두 점검]을 누르세요.' : S.pool === 'cho' ? '<br><b>분류 | 정답</b> 형식' : ''}</p>
       <textarea style="flex:1" oninput="S.custom[S.pool]=this.value;save()">${esc(S.custom[S.pool] ?? DATA[S.pool])}</textarea><div class="row">${B('처음 문제로 되돌리기', 'resetPool')}</div>
       <div class="row">${B('문제와 명단 내보내기', 'exportF')}${B('가져오기', 'importF')}</div>${B('점수와 진행 기록 초기화', 'resetScore')}`;
@@ -588,7 +608,7 @@ function gamePanel(g) {
   if (g.phase === 'result') {
     if (g.applied) return h + B('점수판으로', 'go', 'score', 'go');
     const w = winner(g), v = value(g);
-    return h + N(w ? `${T[w]} 승리, ${v}점 주기` : `무승부, 두 팀 모두 ${v}점 주기`) + `<div class="row">${B('한 판 더!', 'more', '', 'lg')}</div><p class="hint mconly">판정을 직접 정하려면</p><div class="row">${B('청팀 승', 'apply', 'b', 'tb')}${B('백팀 승', 'apply', 'w', 'tw')}${B('둘 다 점수', 'apply', 'tie')}</div>`;
+    return h + N(w ? `${T[w]} 승리, ${v}점 주기` : `무승부, 두 팀 모두 ${v}점 주기`) + `<div class="row">${B('한 판 더!', 'more', '', 'lg')}</div><p class="hint mconly">판정을 직접 정하려면</p><div class="row">${B('오렌지팀 승', 'apply', 'b', 'tb')}${B('그린팀 승', 'apply', 'w', 'tw')}${B('둘 다 점수', 'apply', 'tie')}</div>`;
   }
   if (g.phase === 'choose') return h + `<p class="mconly">가위바위보에서 이긴 팀이 고른 분야를 누르세요. 상대 팀은 나머지를 맡고, 이긴 팀부터 시작합니다.</p>${['b', 'w'].map(t => `<div class="row">${Object.entries(CATS).map(([c, n]) => B(`${T[t]} 승: ${n}`, 'choose', `${t},${c}`, 't' + t)).join('')}</div>`).join('')}`;
   if (g.phase === 'ready') return h + N(`${T[turnTeam(g)]} 시작`);
@@ -597,17 +617,17 @@ function gamePanel(g) {
   if (g.phase === 'tready') return h + N(G.solo ? T[soloTeam(g)] + ' 시작!' : '시작!', g.round && !g.leg ? endBtn() : '');
   if (g.phase === 'tplay') return h + `<div class="row">${B(S.t.end ? '일시정지' : '계속', 'pause', '', 'lg', 'P')}${B('+10초', 'addT', '', 'lg')}${B('지금 끝내기', 'stopTimed', '', 'lg')}</div>`;
   if (g.phase === 'tend' && G.solo) { const t = soloTeam(g); return h + `<div class="row">${num('g' + t, T[t] + ' 횟수')}</div>` + N(g.leg ? '결과 공개' : T[other(t)] + ' 차례로'); }
-  if (g.phase === 'tend') return h + `<div class="row">${num('gb', '청팀 ' + (G.unit === '회' ? '횟수' : '개수'))}${num('gw', '백팀 ' + (G.unit === '회' ? '횟수' : '개수'))}</div>` + N('결과 공개');
+  if (g.phase === 'tend') return h + `<div class="row">${num('gb', '오렌지팀 ' + (G.unit === '회' ? '횟수' : '개수'))}${num('gw', '그린팀 ' + (G.unit === '회' ? '횟수' : '개수'))}</div>` + N('결과 공개');
   if (g.phase === 'topic') return h + ans(g.q, '주제') + N('폭탄 점화', B('주제 바꾸기', 'skipQ'));
   if (g.phase === 'burning') return h + ans(g.q, '주제') + `<p class="mconly">35~80초 사이에 터집니다. 같은 답이 나오면 다시 말하게 하세요.</p>` + B('멈추고 다시', 'cancelBomb');
-  if (g.phase === 'boom') return h + `<p>공을 들고 있던 팀은?</p><div class="row">${B('청팀', 'held', 'b', 'lg tb', 'F')}${B('백팀', 'held', 'w', 'lg tw', 'J')}</div>`;
-  if (g.phase === 'q') return h + ans(g.item.a + (g.item.by ? ` (${g.item.by})` : ''), g.id === 'song' && !songNow() ? '이 노래를 휴대폰으로 틀어 주세요' : '정답') + (g.id === 'song' && songNow() ? `<div class="row">${B(`전주 ${cfg('song', 'clip')}초 듣기`, 'clip', cfg('song', 'clip'), 'go', 'Space')}${B(`${cfg('song', 'clip') * 2}초 듣기`, 'clip', cfg('song', 'clip') * 2, 'lg')}${B('멈춤', 'songOff', '', 'lg')}</div>` : '') + `<div class="row">${B('청팀 정답', 'quiz', 'b', 'lg tb', 'F')}${B('백팀 정답', 'quiz', 'w', 'lg tw', 'J')}</div><div class="row">${g.id === 'song' && !g.open ? B('가수 힌트', 'open', '', '', 'V') : ''}${B('아무도 못 맞힘', 'quiz', '', '', 'X')}${B('문제 바꾸기', 'skipQ')}</div>` + (g.round ? endBtn() : '');
+  if (g.phase === 'boom') return h + `<p>공을 들고 있던 팀은?</p><div class="row">${B('오렌지팀', 'held', 'b', 'lg tb', 'F')}${B('그린팀', 'held', 'w', 'lg tw', 'J')}</div>`;
+  if (g.phase === 'q') return h + ans(g.item.a + (g.item.by ? ` (${g.item.by})` : ''), g.id === 'song' && !songNow() ? '이 노래를 휴대폰으로 틀어 주세요' : '정답') + (g.id === 'song' && songNow() ? `<div class="row">${B(`전주 ${cfg('song', 'clip')}초 듣기`, 'clip', cfg('song', 'clip'), 'go', 'Space')}${B(`${cfg('song', 'clip') * 2}초 듣기`, 'clip', cfg('song', 'clip') * 2, 'lg')}${B('멈춤', 'songOff', '', 'lg')}</div>` : '') + `<div class="row">${B('오렌지팀 정답', 'quiz', 'b', 'lg tb', 'F')}${B('그린팀 정답', 'quiz', 'w', 'lg tw', 'J')}</div><div class="row">${g.id === 'song' && !g.open ? B('가수 힌트', 'open', '', '', 'V') : ''}${B('아무도 못 맞힘', 'quiz', '', '', 'X')}${B('문제 바꾸기', 'skipQ')}</div>` + (g.round ? endBtn() : '');
   if (g.phase === 'tshow' || g.phase === 'boomed' || g.phase === 'a') return h + N(settled(g) ? '결과 보기' : g.kind === 'quiz' ? '다음 문제' : '다음 판', g.id === 'song' && songNow() ? `<div class="row">${B('노래 계속 듣기', 'songOn', '', 'lg')}${B('멈춤', 'songOff', '', 'lg')}</div>` : '') + (g.kind === 'timed' && !g.win ? `<div class="row">${B('동점 판 무효, 다시 하기', 'redo', '', 'lg')}</div>` : '') + (settled(g) ? `<div class="row">${B(g.kind === 'quiz' ? '한 문제 더' : '한 판 더', 'more', '', 'lg')}</div>` : endBtn());
   return h;
 }
 function scriptHTML() {
   const g = S.g, s = {
-    title: `안녕하십니까! ${PRESET.event ? esc(PRESET.event) + '에 오신 여러분, 환영합니다! ' : ''}청팀 대 백팀, 자존심을 건 우당탕 오락관을 시작합니다! 오늘 <b>사회자 판정에 번복은 없습니다.</b>`, draw: drawn() ? '팀이 정해졌습니다! 청팀은 왼쪽, 백팀은 오른쪽으로 모여 주세요. <b>팀별로 구호를 정할 시간 1분</b> 드립니다.' : rev ? (rev.spin ? '과연 어느 팀일까요?' : '환영합니다! 자리로 이동해 주세요.') : S.order.length ? '다음은 누구일까요?' : '지금부터 운명의 팀 뽑기를 시작하겠습니다. 이름이 나오면 큰 소리로 환호해 주세요!',
+    title: `안녕하십니까! ${PRESET.event ? esc(PRESET.event) + '에 오신 여러분, 환영합니다! ' : ''}오렌지팀 대 그린팀, 자존심을 건 우당탕 오락관을 시작합니다! 오늘 <b>사회자 판정에 번복은 없습니다.</b>`, draw: drawn() ? '팀이 정해졌습니다! 오렌지팀은 왼쪽, 그린팀은 오른쪽으로 모여 주세요. <b>팀별로 구호를 정할 시간 1분</b> 드립니다.' : rev ? (rev.spin ? '과연 어느 팀일까요?' : '환영합니다! 자리로 이동해 주세요.') : S.order.length ? '다음은 누구일까요?' : '지금부터 운명의 팀 뽑기를 시작하겠습니다. 이름이 나오면 큰 소리로 환호해 주세요!',
     menu: 'TV에는 게임 이름이 나오지 않습니다. 순서는 분위기를 보고 자유롭게 고르세요.', score: '지금까지의 점수, <b>몇 대 몇!</b>', break: '5분간 쉬겠습니다. 물 드시고 화장실 다녀오세요.', final: '대망의 최종 점수! 다 같이 외쳐 볼까요? <b>몇 대 몇!</b>', ten: '눈을 감고 마음속으로 10초를 세어 주세요.', edit: '이 화면에서는 TV에 시작 화면만 나옵니다. TV가 없는 한 화면 모드에서는 문제가 보이니 미리 고쳐 두세요.' };
   if (S.screen !== 'game' || !g || !GAMES[g.id]) return s[S.screen] || '';
   return { pick: `각 팀에서 <b>${esc(g.ask) || '대표'} ${cfg(g.id, 'need')}명</b> 나와 주세요! 무슨 게임인지는 아직 비밀입니다.`, intro: GAMES[g.id].script, choose: '가위바위보! 이긴 분이 먼저 고릅니다. 한국 인물? 해외 인물?', ready: `다음 도전은 <b>${T[turnTeam(g)]}</b>! 자리 잡아 주세요. 상대 팀은 정답을 말하면 안 됩니다.`, play: '맞히면 Space, 통과나 오답은 X. 잘못 눌렀으면 Z로 되돌립니다.', end: '수고하셨습니다! 박수 한번 주세요.', tready: GAMES[g.id].solo ? `이번에는 <b>${T[soloTeam(g)]}</b> 차례! 상대 팀은 큰 소리로 세 주세요. 준비, 시작!` : '양 팀 응원 소리 들어 볼까요? 준비, 시작!', tplay: g.id === 'racket' ? '떨어뜨리면 거기까지! 공을 떨어뜨리면 [지금 끝내기]를 누르세요.' : '응원이 필요합니다!', tend: g.id === 'racket' ? '상대 팀, 몇 번 셌나요? 큰 소리로 말해 주세요!' : '손 떼세요! 하나, 둘, 다 같이 세어 볼까요?', tshow: g.win ? '박수 한번 주세요!' : '동점입니다! 이대로 갈까요, 한 판 더 할까요?', topic: '첫 번째 분은 공을 들어 주세요. 주제는 화면에!', burning: '빨리빨리! 말해야 넘길 수 있습니다!', boom: '자, 공 들고 계신 분 일어나 주세요!', boomed: '다음 판은 방금 걸린 분부터 시작합니다.', q: g.id === 'face' ? '이름을 먼저 외치는 분이 이깁니다!' : '노래 나갑니다! 아는 분은 손을 번쩍 들어 주세요. 먼저 든 분을 지목합니다.', a: '정답 공개! 다음 문제 갑니다.', result: winner(g) ? '이번 게임의 승자는!' : '무승부입니다! 기본은 두 팀 모두 점수, 분위기를 봐서 한 판 더 하셔도 됩니다.' }[g.phase] || '';

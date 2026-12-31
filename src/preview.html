@@ -3,50 +3,50 @@
 <head>
 <meta charset="utf-8">
 <title>%TITLE% 게임 초안</title>
-<meta name="claude:search" content="청팀 대 백팀으로 하는 야유회 게임 7종의 초안 화면 모음. 게임마다 TV에 나올 화면을 눌러서 규칙, 진행, 결과 장면을 차례로 볼 수 있고 진행 순서와 준비물이 함께 있다. 클레이 코트를 닮은 주황색 화면과 초록 바탕의 레크리에이션 게임 안내 페이지.">
+<meta name="claude:search" content="오렌지팀 대 그린팀으로 하는 야유회 게임 7종의 초안 화면 모음. 게임마다 TV에 나올 화면을 눌러서 규칙, 진행, 결과 장면을 차례로 볼 수 있고 진행 순서와 준비물이 함께 있다. 오렌지와 그린 두 색으로 나눈 레크리에이션 게임 안내 페이지.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 /*CSS*/
 /* ---------- 초안 페이지 ---------- */
 html,body{height:100%;overflow:hidden}
-body{display:flex;flex-direction:column;height:100dvh;background:#12382d;color:#fffaf0;font-size:17px;line-height:1.6;color-scheme:dark;word-break:keep-all}
+body{display:flex;flex-direction:column;height:100dvh;background:#1f2421;color:#f5f5f5;font-size:17px;line-height:1.6;color-scheme:dark;word-break:keep-all}
 #pages{flex:1;min-height:0;display:block;position:relative;padding:0}
 .page{position:absolute;inset:0;overflow-y:auto;display:flex;padding:20px 24px;touch-action:pan-y}
 .page[hidden]{display:none}
 .page>div{width:100%;max-width:1400px;margin:auto}
-.info h1,.info h2,.page>div>h2{font:400 clamp(28px,4vw,42px)/1.2 Han,var(--body);letter-spacing:0;text-shadow:none}
-.page.need{background:var(--dark)}
+.info h1,.info h2,.page>div>h2{font:400 clamp(28px,4vw,42px)/1.2 Han,var(--body);letter-spacing:0;transform:none}
+.page.need{background:#1f2421}
 .view{display:grid;gap:16px 40px;align-items:center}
 .view>*{min-width:0}
 .shotbox{width:min(100%,calc((100dvh - 180px)*16/9));margin:auto}
 @media(min-width:700px){.view{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)}}
-.shot{display:block;position:relative;width:100%;aspect-ratio:16/9;padding:0;border:0;border-radius:10px;overflow:hidden;background:var(--clay)}
-button.shot{cursor:pointer}.shot:hover{background:var(--clay)}
+.shot{display:block;position:relative;width:100%;aspect-ratio:16/9;padding:0;border:0;border-radius:10px;overflow:hidden;background:var(--g)}
+button.shot{cursor:pointer}.shot:hover{background:var(--g)}
 .steps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.steps button{min-height:44px;padding:8px 14px;background:#0c281f;color:#fffaf0;font-size:16px}
-.steps button[aria-pressed=true]{background:var(--ball);color:#1d1512}
-.info small{display:block;font:700 16px var(--body);color:var(--ball);margin-bottom:6px}
+.steps button{min-height:44px;padding:8px 14px;background:#141716;color:#f5f5f5;font-size:16px}
+.steps button[aria-pressed=true]{background:var(--o);color:#1f2421}
+.info small{display:block;font:700 16px var(--body);color:var(--o);margin-bottom:6px}
 .info p{margin-top:12px}
-.play{display:inline-flex;align-items:center;min-height:48px;margin-top:16px;padding:6px 22px;border:2px solid var(--ball);border-radius:10px;color:var(--ball);font-weight:700;text-decoration:none}
-.play:hover{background:var(--ball);color:#1d1512}
+.play{display:inline-flex;align-items:center;min-height:48px;margin-top:16px;padding:6px 22px;border:2px solid var(--o);border-radius:10px;color:var(--o);font-weight:700;text-decoration:none}
+.play:hover{background:var(--o);color:#1f2421}
 .info dl{margin:14px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px}
-.info dt{color:#b9d3c6}.info dd{margin:0}
+.info dt{color:#b9c0bc}.info dd{margin:0}
 .list{list-style:none;padding:0;margin:18px 0 0;columns:2 340px;column-gap:48px}
 .list li{break-inside:avoid}
 @media(min-width:700px) and (min-height:600px){.list{font-size:21px}.list li>*{padding:13px 0}}
 @media(max-height:500px){.shotbox{width:min(100%,calc((100dvh - 200px)*16/9))}.page{padding:10px 20px;font-size:15px}.info h1,.info h2,.page>div>h2{font-size:24px}.list{margin-top:6px}.list li>*{padding:4px 0;min-height:40px}.info p,.info dl{margin-top:8px}.nav{padding-top:5px;padding-bottom:calc(5px + env(safe-area-inset-bottom))}.nav button{min-height:44px}}
 .list li>*{display:flex;gap:14px;width:100%;padding:9px 0;border:0;border-bottom:1px solid #ffffff2e;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;justify-content:flex-start;min-height:44px}
-.list button{cursor:pointer}.list button:hover{background:none;color:var(--ball)}
-.list b{color:var(--ball);min-width:4.2em;font-weight:700}
+.list button{cursor:pointer}.list button:hover{background:none;color:var(--o)}
+.list b{color:var(--o);min-width:4.2em;font-weight:700}
 .list span{opacity:.7}.need .list span{opacity:1}
-.need p{margin-top:22px;font-size:15px;color:#d9c5b9}
-.nav{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:10px 24px calc(10px + env(safe-area-inset-bottom));background:#0c281f}
-.nav button{min-height:52px;padding:8px 26px;font-size:18px;font-weight:700;background:#1f5142;color:#fffaf0;justify-self:start}
-.nav #next{background:var(--ball);color:#1d1512;justify-self:end}
+.need p{margin-top:22px;font-size:15px;color:#c5ccc8}
+.nav{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:10px 24px calc(10px + env(safe-area-inset-bottom));background:#141716}
+.nav button{min-height:52px;padding:8px 26px;font-size:18px;font-weight:700;background:#3d4340;color:#f5f5f5;justify-self:start}
+.nav #next{background:var(--o);color:#1f2421;justify-self:end}
 .nav button:disabled{visibility:hidden}
 .nav output{font-variant-numeric:tabular-nums;font-weight:700}
 @media(max-width:699px){.view{gap:12px}.steps{gap:6px}.steps button{padding:8px 10px;font-size:15px}.info dl{margin-top:8px;gap:3px 14px}.page{padding:14px 16px}.page.upper>div{margin-top:0}.nav{padding-left:16px;padding-right:16px}body{font-size:16px}.list{margin-top:10px}.list li>*{padding:7px 0}}
-:focus-visible{outline:3px solid var(--ball);outline-offset:-3px}
+:focus-visible{outline:3px solid var(--o);outline-offset:-3px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
@@ -54,7 +54,7 @@ button.shot{cursor:pointer}.shot:hover{background:var(--clay)}
 <main id="pages">
   <section class="page" id="start"><div class="view">
     <div class="shotbox"><div class="shot"><div class="stage" id="cover"></div></div></div>
-    <div class="info"><h1>1월 9일 밤, 청팀 대 백팀 7게임</h1>
+    <div class="info"><h1>1월 9일 밤, 오렌지팀 대 그린팀 7게임</h1>
     <p>팀 뽑기부터 시상까지 약 80분. 게임이 무엇인지 모르는 채로 대표부터 뽑고, 그다음 게임을 공개합니다.</p>
     <p><b>참가자에게는 비밀입니다. 진행을 돕는 분에게만 공유해 주세요.</b> 화면 속 이름과 문제는 예시입니다.</p>/*PLAY*/</div>
   </div></section>
