@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<title>진행용 열기</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#12382d;color:#fffaf0;font:18px/1.6 system-ui,"Malgun Gothic",sans-serif;word-break:keep-all}
+form{width:min(100% - 40px,380px)}
+h1{font-size:28px;margin:0 0 18px}
+label{display:block;margin-bottom:6px}
+input,button{box-sizing:border-box;width:100%;min-height:52px;border-radius:8px;font:inherit}
+input{padding:8px 14px;border:2px solid #6f9c8a;background:#0c281f;color:inherit}
+button{margin-top:12px;border:0;background:#dcf53c;color:#1d1512;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6}
+#show{width:auto;min-height:0;margin:0 8px 0 0}
+.row{display:flex;align-items:center;margin-top:8px;min-height:44px}
+#msg{min-height:1.6em;margin:12px 0;color:#ffd9a8}
+a{color:#fffaf0}
+:focus-visible{outline:3px solid #dcf53c;outline-offset:2px}
+</style>
+</head>
+<body>
+<form id="f">
+  <h1>진행용 열기</h1>
+  <label for="pw">비밀번호</label>
+  <input id="pw" type="password" autocomplete="off" autocapitalize="off" autofocus>
+  <label class="row"><input id="show" type="checkbox">입력한 글자 보기</label>
+  <button id="go">열기</button>
+  <p id="msg" role="status"></p>
+  <a href="./">맛보기로 돌아가기</a>
+</form>
+<script>
+(() => {
+  // 잠긴 파일(play.bin) = 소금 16바이트 + 초기값 12바이트 + 암호문(AES-GCM). 비밀번호는 어디에도 들어 있지 않다.
+  const ITER = 3000000, $ = i => document.getElementById(i), KEY = 'orakgwan-key';
+  const say = t => $('msg').textContent = t;
+  let file;
+  const load = () => file ||= fetch('play.bin', { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(e => { file = null; throw new Error('net'); });
+  const open = async (raw, data) => {
+    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    const html = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(16, 28) }, key, data.slice(28)));
+    // 같은 탭에서 새로고침하면 다시 묻지 않는다. 탭을 닫으면 지워진다
+    try { sessionStorage.setItem(KEY, btoa(String.fromCharCode(...new Uint8Array(raw)))); } catch {}
+    document.open(); document.write(html); document.close();
+  };
+  $('show').onchange = e => $('pw').type = e.target.checked ? 'text' : 'password';
+  $('f').onsubmit = async e => {
+    e.preventDefault();
+    const pw = $('pw').value.normalize('NFC').replace(/\s/g, ''); if (!pw) return say('비밀번호를 입력해 주세요.');
+    $('go').disabled = true; say('여는 중입니다. 몇 초 걸릴 수 있어요.');
+    try {
+      const data = await load(), base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+      await open(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: data.slice(0, 16), iterations: ITER }, base, 256), data);
+    } catch (err) {
+      say(err.message === 'net' ? '파일을 받지 못했습니다. 인터넷 연결을 확인해 주세요.' : '비밀번호가 맞지 않습니다.'); $('go').disabled = false; $('pw').select();
+    }
+  };
+  let saved; try { saved = sessionStorage.getItem(KEY); } catch {}
+  if (saved) load().then(d => open(Uint8Array.from(atob(saved), c => c.charCodeAt(0)).buffer, d)).catch(() => { try { sessionStorage.removeItem(KEY); } catch {} });
+  else load().catch(() => {});
+})();
+</script>
+</body>
+</html>

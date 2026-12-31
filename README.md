@@ -41,3 +41,9 @@ TV가 안 되면 **한 화면 모드**를 누른다. 이때 정답은 화면에 
 1. `python3 build.py && node preview.js web` 을 실행하면 `docs/index.html`이 만들어진다. 올리면(push) 1~2분 뒤 사이트에 반영된다.
 2. 처음 한 번만: GitHub 저장소 Settings → Pages → Source `Deploy from a branch` → 브랜치 선택, 폴더 `/docs` → Save.
 3. 주소: https://bhg0927.github.io/HG-party-game/
+
+### 비밀번호로 잠근 진행용
+
+1. `local/비밀번호.txt`에 비밀번호를 적는다(이 폴더는 GitHub에 올라가지 않는다).
+2. `python3 build.py && node lock.js`를 실행하면 `docs/play.html`, `docs/play.bin`(암호화된 진행용)이 만들어진다.
+3. 올리면 초안 페이지 표지의 "진행용 열기"에서 비밀번호로 열 수 있다. 이미 올린 파일은 예전 비밀번호로 계속 열리므로 긴 비밀번호를 쓴다.
