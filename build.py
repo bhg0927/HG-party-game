@@ -11,7 +11,7 @@ css = read("style.css").replace("%KO%", b64("korean.woff2")).replace("%LA%", b64
 faces = json.loads(read("faces/faces.json"))
 uri = lambda f: "data:image/jpeg;base64," + base64.b64encode((src / "faces" / f["file"]).read_bytes()).decode()
 pool = json.dumps({f["name"]: uri(f) for f in faces if not f.get("sample")}, ensure_ascii=False)
-base = read("index.html").replace("/*FACES*/{}", pool).replace("/*CSS*/", css).replace("/*DATA*/", read("data.js")).replace("/*APP*/", read("app.js"))
+base = read("index.html").replace("/*FACES*/{}", pool).replace("/*KR*/[]", json.dumps([f["name"] for f in faces if f.get("kr")], ensure_ascii=False)).replace("/*CSS*/", css).replace("/*DATA*/", read("data.js")).replace("/*APP*/", read("app.js"))
 (root / "오락관.html").write_text(base, encoding="utf-8")
 print("완료: 오락관.html")
 local = root / "local" / "행사.json"
