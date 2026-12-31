@@ -27,10 +27,10 @@ const GAMES = {
   song: { title: '전주 듣고 노래 맞히기', kind: 'quiz', rounds: 8, clip: 5,
     rules: ['대표 없이 전원 참여!', '노래 앞부분을 듣고 아는 사람이 손 들기', '먼저 든 사람이 제목을 맞히면 팀에 1점, 틀리면 상대 팀 기회'],
     script: '이번엔 전원 참여입니다! 제목을 알면 손부터 들어 주세요. 제가 지목한 분만 답할 수 있습니다. 맞힌 팀은 후렴 한 소절 불러 주시면 됩니다!', prep: '블루투스 스피커, 노래 파일 (없으면 휴대폰으로 재생)' },
-  racket: { title: '라켓 공 튕기기', kind: 'timed', final: true, sec: 30, rounds: 3, win: true, best: true, need: 1, unit: '회',
+  racket: { title: '라켓 공 튕기기', kind: 'timed', final: true, solo: true, sec: 30, rounds: 3, win: true, best: true, need: 1, unit: '회',
     ask: ['테니스를 가장 잘 친다고 생각하는 사람', '승부욕이 가장 센 사람', '서브에 가장 자신 있는 사람', '오늘의 에이스라고 생각하는 사람'],
-    rules: ['라켓으로 공을 제기 차듯 튕기기, 단 왼손으로! (왼손잡이는 오른손)', '30초 제한! 한 번 떨어뜨리면 거기까지만 인정', '많이 튕긴 사람이 1승, 3판 2선승'],
-    script: '오늘의 마지막 게임, 배점은 두 배입니다! 라켓은 반대쪽 손으로 잡아 주세요. 왼손잡이는 오른손입니다! 횟수는 상대 팀이 큰 소리로 세고, 공은 눈높이까지만!', prep: '테니스 라켓 2자루, 테니스공 2개, 넓은 자리' },
+    rules: ['라켓으로 공을 제기 차듯 튕기기, 단 왼손으로! (왼손잡이는 오른손)', '한 명씩 30초! 공은 눈높이보다 높게, 떨어뜨리면 거기까지', '많이 튕긴 사람이 1승, 3판 2선승'],
+    script: '오늘의 마지막 게임, 배점은 두 배입니다! 라켓은 반대쪽 손으로 잡아 주세요. 왼손잡이는 오른손입니다! 한 명씩 차례로 30초! 공은 눈높이보다 높게 올라가야 한 번으로 셉니다. 횟수는 상대 팀이 큰 소리로 세 주세요!', prep: '테니스 라켓 2자루, 테니스공 2개, 넓은 자리' },
 
   // 아래는 뺀 게임. 시간이 남을 때만 사회자 화면에서 꺼내 쓴다
   cup: { title: '종이컵 뒤집기', kind: 'timed', off: true, sec: 30, rounds: 3, win: true, unit: '개', per: 99,
@@ -293,8 +293,10 @@ function nextWord(g) {
   else g.word = draw(g.id, g.id === 'unison' ? four : null);
   if (GAMES[g.id].hide) { g.shown = true; g.until = Date.now() + GAMES[g.id].hide * 1000; }
 }
+// 한 명씩 하는 게임(라켓): 판마다 두 팀이 차례로 하고, 먼저 하는 팀은 판마다 바뀐다
+const soloTeam = g => (g.round + (g.leg || 0)) % 2 ? other(g.first) : g.first;
 function newRound(g) {
-  if (g.kind === 'timed') { g.gb = g.gw = ''; g.phase = 'tready'; S.t = null; }
+  if (g.kind === 'timed') { g.gb = g.gw = ''; g.leg = 0; g.phase = 'tready'; S.t = null; }
   if (g.kind === 'bomb') { g.q = draw('bomb'); g.phase = 'topic'; }
   if (g.kind === 'quiz') {
     { const p = draw('song').split('|').map(x => x.trim()); g.item = { a: p[0], by: p[1] || '', key: `${p[0]} | ${p[1] || ''}` }; stopSong(); cueYt(); }
@@ -332,6 +334,7 @@ const ACT = {
     else if (g.phase === 'q' && g.id === 'song') playSong(cfg('song', 'clip'));
     else if (g.phase === 'tready') { snd.go(); g.phase = 'tplay'; setT(cfg(g.id, 'sec'), true); }
     else if (g.phase === 'tend') {
+      if (GAMES[g.id].solo && !g.leg) { if (g['g' + soloTeam(g)] === '') return toast('횟수를 입력하세요'); g.leg = 1; g.phase = 'tready'; S.t = null; return; }
       if (g.gb === '' || g.gw === '') return toast('두 팀의 숫자를 입력하세요');
       if (GAMES[g.id].win) { if (g.gb >= g.gw) g.raw.b++; if (g.gw >= g.gb) g.raw.w++; } else { g.raw.b += g.gb; g.raw.w += g.gw; }
       g.win = g.gb === g.gw ? null : g.gb > g.gw ? 'b' : 'w'; g.phase = 'tshow'; snd.ok();
@@ -485,49 +488,12 @@ function stageHTML() {
   }
   return full(PRESET.event ? `<div class="sub" style="font-size:84px">우당탕 오락관</div><h1 style="font-size:${PRESET.event.length > 12 ? 190 : 240}px;letter-spacing:0">${esc(PRESET.event)}</h1><div class="vs">${tag('b')}<span class="txt">대</span>${tag('w')}</div>` : `<div class="sub">테니스 동호회 1박 2일</div><h1>우당탕 오락관</h1><div class="vs">${tag('b')}<span class="txt">대</span>${tag('w')}</div>`);
 }
-/*BEAN0*/
-// 콩 옮기기 설명 애니메이션. t(초)의 장면을 SVG로 돌려준다. 12.2초마다 처음부터 반복하고, 점수는 예시다
-const beanSVG = (() => {
-  const W='#fffaf0',D='#2a120c',Y='#dcf53c',BL='#1f5fd6';
-  const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),lerp=(a,b,k)=>a+(b-a)*k,ease=k=>k<.5?2*k*k:1-2*(1-k)*(1-k);
-  const txt=(x,y,s,str,f=W,a='middle',o=1)=>`<text x="${x}" y="${y}" font-size="${s}" fill="${f}" text-anchor="${a}" opacity="${o}">${str}</text>`;
-  const bean=(x,y,s=1,r=0)=>`<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><ellipse rx="27" ry="21" fill="#f0c04a" stroke="${D}" stroke-width="5"/><ellipse cx="-8" cy="-7" rx="8" ry="5" fill="#fff3c4"/></g>`;
-  // 콩이 접시에 놓이는 자리: 아래층부터 쌓인다
-  const TOP=[[0,0],[-48,-28],[46,-34],[-44,34],[48,30],[0,-62],[0,62],[-88,0],[88,-2],[-80,-56],[80,-58],[-78,58],[80,56]];
-  // 한 번 옮기는 동작. u: 0~1. 집기 → 옮기기 → 놓기 → 돌아오기
-  const GRAB=.16,DROP=.62;
-  function tip(u,a,b,h){
-    let x,y,held=u>=GRAB&&u<DROP,open;
-    if(u<GRAB){const k=u/GRAB;x=a.x;y=a.y-(1-ease(k))*70;open=1-cl((k-.6)/.4)}
-    else if(u<DROP){const k=ease((u-GRAB)/(DROP-GRAB));x=lerp(a.x,b.x,k);y=lerp(a.y,b.y,k)-Math.sin(k*Math.PI)*h-(k>.9?0:0);open=0}
-    else{const k=ease((u-DROP)/(1-DROP));x=lerp(b.x,a.x,k);y=lerp(b.y,a.y-70,k)-Math.sin(k*Math.PI)*h*.5;open=cl((u-DROP)/.06)}
-    return{x,y,held,open};
-  }
-  // n번 반복: 출발 접시에서 나간 수, 도착 접시에 들어온 수
-  function run(t,P,n){const c=Math.floor(t/P),on=t>=0&&c<n,u=on?t/P-c:0;return{on,u,out:t<0?0:Math.min(n,c+(on&&u>=GRAB?1:0)),inn:t<0?0:Math.min(n,c+(on&&u>=DROP?1:0))}}
-
-  function lane(y,col,ink,name,a,b,start,win,end){
-    const X=[520,900,1280],n=[start-a.out,1+a.inn-b.out,b.inn];
-    const pl=X.map((x,i)=>`<circle cx="${x}" cy="${y+8}" r="136" fill="#12060355"/><circle cx="${x}" cy="${y}" r="134" fill="${i===2?Y:W}" stroke="${D}" stroke-width="7"/><circle cx="${x}" cy="${y}" r="104" fill="${i===2?'#c5dd2c':'#e8dccb'}"/>${TOP.slice(0,n[i]).map(([p,q],k)=>bean(x+p*.9,y+q*.9,.92,k*53%90)).join('')}<circle cx="${x-112}" cy="${y-104}" r="36" fill="${D}"/>${txt(x-112,y-86,48,i+1)}`).join('');
-    const hand=(r,i,side)=>{const T=r.on?tip(r.u,{x:X[i],y},{x:X[i+1],y},46):{x:X[i]+150,y,held:false,open:.7};const hx=T.x+side*30,hy=T.y+90,g=7+T.open*20,s=k=>`<line x1="${hx+k*8+side*8}" y1="${hy+30}" x2="${T.x+k*g}" y2="${T.y}" stroke="${D}" stroke-width="19" stroke-linecap="round"/><line x1="${hx+k*8+side*8}" y1="${hy+30}" x2="${T.x+k*g}" y2="${T.y}" stroke="#e2a765" stroke-width="10" stroke-linecap="round"/>`;
-      return (T.held?bean(T.x,T.y,1.05,15):'')+s(-1)+s(1)+`<circle cx="${hx+side*4}" cy="${hy+14}" r="38" fill="#ffd9b0" stroke="${D}" stroke-width="7"/><rect x="${hx-34+side*8}" y="${hy+38}" width="76" height="42" rx="18" fill="${col}" stroke="${D}" stroke-width="7"/>`};
-    return [`<rect x="108" y="${y-176}" width="1704" height="352" rx="34" fill="#7c3f27" stroke="${D}" stroke-width="7"/><rect x="140" y="${y-62}" width="200" height="124" rx="20" fill="${col}" stroke="${D}" stroke-width="6"/>${txt(240,y+26,76,name,ink)}${pl}<g>${win?`<rect x="1470" y="${y-150}" width="320" height="300" rx="30" fill="${D}" stroke="${Y}" stroke-width="9"/>`:''}${txt(1630,y+(end&&win?20:46),150,n[2]+'개',win?Y:W)}${end&&win?txt(1630,y+110,72,'승리!',W):''}</g>`,end?'':hand(a,0,-1)+hand(b,1,1)];
-  }
-  function sceneC(t){
-    const g=t-.6,T=8.2,end=t>9.1,ab=run(g,.86,9),bb=run(g-.55,.9,8),aw=run(g,1.14,7),bw=run(g-.7,1.25,5);
-    const sec=Math.round(60*(1-cl(g/T)));
-    const L=lane(396,BL,'#fff','청팀',ab,bb,10,end,end),R=lane(776,W,D,'백팀',aw,bw,10,false,end);
-    return `<rect x="780" y="78" width="360" height="118" rx="59" fill="${D}"/>${txt(960,168,104,end?'끝!':sec+'초',Y)}${txt(118,160,66,'젓가락 콩 옮기기',W,'start')}${txt(1800,160,60,'3번 접시만 점수!',Y,'end')}`+L[0]+R[0]+L[1]+R[1]+txt(960,1002,46,'첫 번째 사람 1번 → 2번 · 두 번째 사람 2번 → 3번 · 손으로 잡으면 무효',W);
-  }
-  return t => `<svg viewBox="0 0 1920 1080" style="position:absolute;inset:0;width:100%;height:100%">${sceneC(t % 12.2)}</svg>`;
-})();
-/*BEAN1*/
 function gameHTML(g) {
   const G = GAMES[g.id], tt = turnTeam(g);
   if (g.phase === 'pick') return topbar(`${gameNo()}번째 게임`, '', '게임은 비밀') + full(`<div class="sub" style="font-size:76px">각 팀에서</div>${(g.ask || '').trim() ? `<div class="word" style="font-size:${g.ask.length > 22 ? 100 : 130}px;line-height:1.25;text-wrap:balance">${esc(g.ask)}</div>` : ''}<div class="vs"><span class="tag" style="background:var(--ball);color:var(--dark)">${cfg(g.id, 'need')}명</span><h2>나와 주세요!</h2></div>${['b', 'w'].some(t => rep(g, t)) ? `<div class="vs">${['b', 'w'].map(t => rep(g, t) ? `<span class="tag ${t}" style="font-size:54px;padding:10px 34px 14px">${esc(rep(g, t))}</span>` : '').join('')}</div>` : ''}`, 'under');
   if (g.phase === 'intro') {
     if (g.sample) return topbar(G.title, '연습 문제', '') + full(wordView(g.id, G.sample), 'under');
-    if (g.id === 'bean') return `<div class="beanshow">${beanSVG(0)}</div>`;
+    if (SHOW[g.id]) return `<div data-show="${g.id}">${SHOW[g.id](0)}</div>`;
     return full(`<h2>${G.title}</h2><ul class="rules">${G.rules.map(r => `<li>${r}</li>`).join('')}</ul>`);
   }
   if (g.phase === 'result') {
@@ -546,9 +512,15 @@ function gameHTML(g) {
   if (g.kind === 'timed') {
     const role = t => g.id !== 'cup' ? esc(rep(g, t)) || '대표' : (g.round % 2 ? t === 'w' : t === 'b') ? '세우기' : '엎기';
     const box = (t, h) => `<div class="${t}">${T[t]}${h}</div>`;
+    if (G.solo && ['tready', 'tplay', 'tend'].includes(g.phase)) {
+      const t = soloTeam(g), who = rep(g, t), rec = g.leg ? `<div class="sub">${T[other(t)]} 기록 ${g['g' + other(t)]}${G.unit}!</div>` : '', name = who ? `<div class="txt">${esc(who)}</div>` : '';
+      if (g.phase === 'tready') return rawbar(g, rd) + full(`<div class="vs">${tag(t)}<h2>준비!</h2></div>${name}${rec || '<div class="sub">한 명씩 차례로!</div>'}`, 'under');
+      if (g.phase === 'tplay') return topbar(G.title, '<span class="clock"></span>', rd) + full(`<div class="vs">${tag(t)}<h2>도전!</h2></div>${name}${rec}`, 'under') + '<div class="barwrap"><div class="bar"></div></div>';
+      return rawbar(g, rd) + full(`<h2>그만!</h2><div class="txt">${T[t]}, 몇 번 튕겼을까요?</div>${rec}`, 'under');
+    }
     if (g.phase === 'tplay') return topbar(G.title, '<span class="clock"></span>', rd) + full(`<div class="duo">${['b', 'w'].map(t => box(t, `<div style="font-size:${role(t).length > 9 ? 66 : role(t).length > 4 ? 100 : 170}px;line-height:1.5">${role(t)}</div>`)).join('')}</div>`, 'under') + '<div class="barwrap"><div class="bar"></div></div>';
     if (g.phase === 'tready') return rawbar(g, rd) + full(`<h2>${G.title}</h2><div class="duo">${['b', 'w'].map(t => box(t, `<div style="font-size:${role(t).length > 9 ? 66 : role(t).length > 4 ? 100 : 150}px;line-height:1.5">${role(t)}</div>`)).join('')}</div><div class="sub">준비, 시작!</div>`, 'under');
-    if (g.phase === 'tend') return rawbar(g, rd) + full(`<h2>그만!</h2><div class="txt">${g.id === 'racket' ? '모두 몇 번 튕겼을까요?' : '손 떼세요. 지금부터 개수를 셉니다'}</div>`, 'under');
+    if (g.phase === 'tend') return rawbar(g, rd) + full(`<h2>그만!</h2><div class="txt">손 떼세요. 지금부터 개수를 셉니다</div>`, 'under');
     return rawbar(g, rd) + full(`<div class="duo">${['b', 'w'].map(t => box(t, `<div class="big">${esc(g['g' + t])}</div>`)).join('')}</div><h2>${g.win ? T[g.win] + (G.best ? ' 1승!' : ' 1점!') : '동점! 두 팀 모두 1점'}</h2>`, 'under');
   }
   if (g.kind === 'bomb') {
@@ -622,8 +594,9 @@ function gamePanel(g) {
   if (g.phase === 'ready') return h + N(`${T[turnTeam(g)]} 시작`);
   if (g.phase === 'play') return h + ans(g.word, '지금 문제') + `<div class="row">${B('정답!', 'ok', '', 'go', 'Space')}${B(G.quota ? '땡! 오답' : G.free ? '땡! 다음 사진' : `통과 (${g.pass})`, 'pass', '', 'lg', 'X')}</div><div class="row">${G.hide ? B('3초 다시 보기', 'peek', '', '', 'V') : ''}${B(S.t.end ? '일시정지' : '계속', 'pause', '', '', 'P')}${B('+10초', 'addT')}${B('차례 끝내기', 'stop')}</div>`;
   if (g.phase === 'end') return h + N('다음', `<div class="row">${B('1개 빼기', 'fix', -1)}${B('1개 더하기', 'fix', 1)}</div><p class="mconly">${G.quota || G.free ? '틀린' : '통과한'} 문제: ${g.skip.map(esc).join(', ') || '없음'}</p>` + endBtn());
-  if (g.phase === 'tready') return h + N('시작!', g.round ? endBtn() : '');
+  if (g.phase === 'tready') return h + N(G.solo ? T[soloTeam(g)] + ' 시작!' : '시작!', g.round && !g.leg ? endBtn() : '');
   if (g.phase === 'tplay') return h + `<div class="row">${B(S.t.end ? '일시정지' : '계속', 'pause', '', 'lg', 'P')}${B('+10초', 'addT', '', 'lg')}${B('지금 끝내기', 'stopTimed', '', 'lg')}</div>`;
+  if (g.phase === 'tend' && G.solo) { const t = soloTeam(g); return h + `<div class="row">${num('g' + t, T[t] + ' 횟수')}</div>` + N(g.leg ? '결과 공개' : T[other(t)] + ' 차례로'); }
   if (g.phase === 'tend') return h + `<div class="row">${num('gb', '청팀 ' + (G.unit === '회' ? '횟수' : '개수'))}${num('gw', '백팀 ' + (G.unit === '회' ? '횟수' : '개수'))}</div>` + N('결과 공개');
   if (g.phase === 'topic') return h + ans(g.q, '주제') + N('폭탄 점화', B('주제 바꾸기', 'skipQ'));
   if (g.phase === 'burning') return h + ans(g.q, '주제') + `<p class="mconly">35~80초 사이에 터집니다. 같은 답이 나오면 다시 말하게 하세요.</p>` + B('멈추고 다시', 'cancelBomb');
@@ -637,7 +610,7 @@ function scriptHTML() {
     title: `안녕하십니까! ${PRESET.event ? esc(PRESET.event) + '에 오신 여러분, 환영합니다! ' : ''}청팀 대 백팀, 자존심을 건 우당탕 오락관을 시작합니다! 오늘 <b>사회자 판정에 번복은 없습니다.</b>`, draw: drawn() ? '팀이 정해졌습니다! 청팀은 왼쪽, 백팀은 오른쪽으로 모여 주세요. <b>팀별로 구호를 정할 시간 1분</b> 드립니다.' : rev ? (rev.spin ? '과연 어느 팀일까요?' : '환영합니다! 자리로 이동해 주세요.') : S.order.length ? '다음은 누구일까요?' : '지금부터 운명의 팀 뽑기를 시작하겠습니다. 이름이 나오면 큰 소리로 환호해 주세요!',
     menu: 'TV에는 게임 이름이 나오지 않습니다. 순서는 분위기를 보고 자유롭게 고르세요.', score: '지금까지의 점수, <b>몇 대 몇!</b>', break: '5분간 쉬겠습니다. 물 드시고 화장실 다녀오세요.', final: '대망의 최종 점수! 다 같이 외쳐 볼까요? <b>몇 대 몇!</b>', ten: '눈을 감고 마음속으로 10초를 세어 주세요.', edit: '이 화면에서는 TV에 시작 화면만 나옵니다. TV가 없는 한 화면 모드에서는 문제가 보이니 미리 고쳐 두세요.' };
   if (S.screen !== 'game' || !g || !GAMES[g.id]) return s[S.screen] || '';
-  return { pick: `각 팀에서 <b>${esc(g.ask) || '대표'} ${cfg(g.id, 'need')}명</b> 나와 주세요! 무슨 게임인지는 아직 비밀입니다.`, intro: GAMES[g.id].script, choose: '가위바위보! 이긴 분이 먼저 고릅니다. 한국 인물? 해외 인물?', ready: `다음 도전은 <b>${T[turnTeam(g)]}</b>! 자리 잡아 주세요. 상대 팀은 정답을 말하면 안 됩니다.`, play: '맞히면 Space, 통과나 오답은 X. 잘못 눌렀으면 Z로 되돌립니다.', end: '수고하셨습니다! 박수 한번 주세요.', tready: '양 팀 응원 소리 들어 볼까요? 준비, 시작!', tplay: g.id === 'racket' ? '떨어뜨리면 거기까지! 두 분 다 떨어뜨리면 [지금 끝내기]를 누르세요.' : '응원이 필요합니다!', tend: g.id === 'racket' ? '상대 팀, 몇 번 셌나요? 큰 소리로 말해 주세요!' : '손 떼세요! 하나, 둘, 다 같이 세어 볼까요?', tshow: g.win ? '박수 한번 주세요!' : '동점입니다! 이대로 갈까요, 한 판 더 할까요?', topic: '첫 번째 분은 공을 들어 주세요. 주제는 화면에!', burning: '빨리빨리! 말해야 넘길 수 있습니다!', boom: '자, 공 들고 계신 분 일어나 주세요!', boomed: '다음 판은 방금 걸린 분부터 시작합니다.', q: g.id === 'face' ? '이름을 먼저 외치는 분이 이깁니다!' : '노래 나갑니다! 아는 분은 손을 번쩍 들어 주세요. 먼저 든 분을 지목합니다.', a: '정답 공개! 다음 문제 갑니다.', result: winner(g) ? '이번 게임의 승자는!' : '무승부입니다! 기본은 두 팀 모두 점수, 분위기를 봐서 한 판 더 하셔도 됩니다.' }[g.phase] || '';
+  return { pick: `각 팀에서 <b>${esc(g.ask) || '대표'} ${cfg(g.id, 'need')}명</b> 나와 주세요! 무슨 게임인지는 아직 비밀입니다.`, intro: GAMES[g.id].script, choose: '가위바위보! 이긴 분이 먼저 고릅니다. 한국 인물? 해외 인물?', ready: `다음 도전은 <b>${T[turnTeam(g)]}</b>! 자리 잡아 주세요. 상대 팀은 정답을 말하면 안 됩니다.`, play: '맞히면 Space, 통과나 오답은 X. 잘못 눌렀으면 Z로 되돌립니다.', end: '수고하셨습니다! 박수 한번 주세요.', tready: GAMES[g.id].solo ? `이번에는 <b>${T[soloTeam(g)]}</b> 차례! 상대 팀은 큰 소리로 세 주세요. 준비, 시작!` : '양 팀 응원 소리 들어 볼까요? 준비, 시작!', tplay: g.id === 'racket' ? '떨어뜨리면 거기까지! 공을 떨어뜨리면 [지금 끝내기]를 누르세요.' : '응원이 필요합니다!', tend: g.id === 'racket' ? '상대 팀, 몇 번 셌나요? 큰 소리로 말해 주세요!' : '손 떼세요! 하나, 둘, 다 같이 세어 볼까요?', tshow: g.win ? '박수 한번 주세요!' : '동점입니다! 이대로 갈까요, 한 판 더 할까요?', topic: '첫 번째 분은 공을 들어 주세요. 주제는 화면에!', burning: '빨리빨리! 말해야 넘길 수 있습니다!', boom: '자, 공 들고 계신 분 일어나 주세요!', boomed: '다음 판은 방금 걸린 분부터 시작합니다.', q: g.id === 'face' ? '이름을 먼저 외치는 분이 이깁니다!' : '노래 나갑니다! 아는 분은 손을 번쩍 들어 주세요. 먼저 든 분을 지목합니다.', a: '정답 공개! 다음 문제 갑니다.', result: winner(g) ? '이번 게임의 승자는!' : '무승부입니다! 기본은 두 팀 모두 점수, 분위기를 봐서 한 판 더 하셔도 됩니다.' }[g.phase] || '';
 }
 
 /* ---------- 화면 그리기 ---------- */
@@ -649,13 +622,7 @@ function drawStage() {
   if (h !== lastStage) { $('#stage').innerHTML = h; lastStage = h; }
   if (tvOpen()) { const e = tv.document.getElementById('stage'); if (tv.lastStage !== h) { e.innerHTML = h; tv.lastStage = h; } }
 }
-// 콩 옮기기 설명 화면이 떠 있는 동안 노트북과 TV 화면을 함께 움직인다
-let beanAt = 0;
-setInterval(() => {
-  const e = [document, ...(tvOpen() ? [tv.document] : [])].flatMap(d => [...d.querySelectorAll('.beanshow')]);
-  if (!e.length) { beanAt = 0; return; }
-  beanAt ||= Date.now(); const h = beanSVG((Date.now() - beanAt) / 1000); e.forEach(x => x.innerHTML = h);
-}, 33);
+setInterval(() => playShow([document, ...(tvOpen() ? [tv.document] : [])]), 33);
 function render() {
   if (!(S.screen === 'game' && S.g && S.g.id === 'song' && (S.g.phase === 'q' || S.g.phase === 'a' || (ytChecking && S.g.phase === 'intro')))) stopSong();
   $('#yt').hidden = !(yt || ytP) || S.single || !(S.screen === 'game' && S.g && S.g.id === 'song');

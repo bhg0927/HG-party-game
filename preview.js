@@ -31,7 +31,7 @@ const at = f => path.join(__dirname, f);
       g('mime', '약 15분', [['대표', '팀당 <b>4명</b>'], ['방식', '한 줄로 서서 몸짓으로만 전달, 마지막 사람이 맞히기'], ['승부', '2분씩 두 번, 맞힌 개수']], [asks.mime, rules('mime'), ['진행', sc('mime', { phase: 'play', word: '권투' }, '1:58', 98)], ['5초 뒤', sc('mime', { phase: 'play', word: '권투', shown: false }, '1:53', 94)], end('mime', 7, 7)]),
       g('bean', '약 10분', [['대표', '팀당 <b>2명</b>'], ['방식', '접시 3개. 첫 사람은 1번에서 2번으로, 둘째 사람은 2번에서 3번으로 콩 옮기기'], ['승부', '60초 뒤 3번 접시의 콩, 3판 2선승'], ['준비물', '콩 60개, 젓가락 4벌, 접시 6개']], [asks.bean, rules('bean'), ['진행', sc('bean', { phase: 'tplay' }, '42', 70)], ['개수 공개', sc('bean', { phase: 'tshow', gb: 12, gw: 15, win: 'w', raw: { b: 0, w: 1 } })], best('bean', 2, 1)]),
       g('song', '약 10분', [['참여', '<b>전원</b>'], ['방식', '전주를 듣고 아는 사람이 손 들기'], ['승부', '8곡, 제목을 맞힌 팀이 1점'], ['준비물', '블루투스 스피커']], [rules('song'), ['진행', sc('song', { phase: 'q', item: { a: '벚꽃 엔딩', by: '버스커 버스커' }, open: 0 })], ['정답', sc('song', { phase: 'a', item: { a: '벚꽃 엔딩', by: '버스커 버스커' }, who: 'b', raw: { b: 1, w: 0 } })], end('song', 3, 5)]),
-      g('racket', '약 5분', [['대표', '팀당 <b>1명</b>, 1 대 1'], ['방식', '라켓으로 공을 제기 차듯 튕기기. 왼손으로(왼손잡이는 오른손), 떨어뜨리면 거기까지'], ['승부', '30초씩 3판 2선승. <b>배점 2배</b>'], ['준비물', '테니스 라켓 2자루, 테니스공 2개']], [asks.racket, rules('racket'), ['진행', sc('racket', { phase: 'tplay' }, '18', 60)], ['횟수 공개', sc('racket', { phase: 'tshow', gb: 31, gw: 24, win: 'b', raw: { b: 1, w: 0 } })], best('racket', 1, 2)])
+      g('racket', '약 5분', [['대표', '팀당 <b>1명</b>, 한 명씩 차례로'], ['방식', '라켓으로 공을 제기 차듯 튕기기. 왼손으로(왼손잡이는 오른손), 공은 눈높이보다 높게. 떨어뜨리면 거기까지'], ['승부', '30초씩 3판 2선승. <b>배점 2배</b>'], ['준비물', '테니스 라켓 2자루, 테니스공 2개']], [asks.racket, rules('racket'), ['진행', sc('racket', { phase: 'tplay' }, '18', 60)], ['횟수 공개', sc('racket', { phase: 'tshow', gb: 31, gw: 24, win: 'b', raw: { b: 1, w: 0 } })], best('racket', 1, 2)])
     ];
     return { cover, games };
   }, [faces, local]);
@@ -39,7 +39,7 @@ const at = f => path.join(__dirname, f);
   const js = x => JSON.stringify(x).replace(/</g, '\\u003c'), css = fs.readFileSync(at('오락관.html'), 'utf8').match(/<style id="css">([\s\S]*?)<\/style>/)[1];
   const day = out.games.map(g => [g.when, g.title, g.id]); day.splice(5, 0, ['약 5분', '쉬는 시간', '']); day.push(['약 5분', '최종 발표와 시상', '']);
   let h = fs.readFileSync(at('src/preview.html'), 'utf8');
-  for (const [k, v] of [['/*CSS*/', css], ['/*BEAN*/', fs.readFileSync(at('src/app.js'), 'utf8').match(/\/\*BEAN0\*\/([\s\S]*?)\/\*BEAN1\*\//)[1]], ['/*PLAY*/', web ? '<a class="play" href="play.html">진행용 열기</a>' : ''], ['%TITLE%', local], ['/*SCENES*/[]', js(out.games)], ['/*DAY*/[]', js(day)], ["/*COVER*/''", js(out.cover)]]) h = h.replace(k, () => v);
+  for (const [k, v] of [['/*CSS*/', css], ['/*SHOW*/', fs.readFileSync(at('src/show.js'), 'utf8')], ['/*PLAY*/', web ? '<a class="play" href="play.html">진행용 열기</a>' : ''], ['%TITLE%', local], ['/*SCENES*/[]', js(out.games)], ['/*DAY*/[]', js(day)], ["/*COVER*/''", js(out.cover)]]) h = h.replace(k, () => v);
   const file = web ? 'docs/index.html' : '초안.html';
   fs.writeFileSync(at(file), web ? h.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="robots" content="noindex,nofollow">') : h); console.log('완료: ' + file, Math.round(h.length / 1024), 'KB');
 })();

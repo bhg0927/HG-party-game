@@ -68,7 +68,7 @@ button.shot{cursor:pointer}.shot:hover{background:var(--clay)}
 {
 const G = /*SCENES*/[];
 const DAY = /*DAY*/[];
-/*BEAN*/
+/*SHOW*/
 const $ = i => document.getElementById(i);
 $('cover').innerHTML = /*COVER*/'';
 $('day').innerHTML = DAY.map(([t, n, id]) => `<li>${id ? `<button data-go="${id}"><b>${t}</b>${n}</button>` : `<span><b>${t}</b>${n}</span>`}</li>`).join('');
@@ -79,9 +79,8 @@ $('items').insertAdjacentHTML('beforebegin', G.map((g, i) => `<section class="pa
 const at = G.map(() => 0);
 const show = (i, k) => { at[i] = k; $('s' + i).innerHTML = G[i].scenes[k][1]; document.querySelectorAll(`.steps [data-g="${i}"]`).forEach((b, j) => b.setAttribute('aria-pressed', j === k)); };
 G.forEach((g, i) => show(i, g.start));
-// 콩 옮기기 설명 화면은 움직이는 그림으로 보여 준다
-let beanAt = 0;
-setInterval(() => { const e = document.querySelector('.page:not([hidden]) .beanshow'); if (!e) { beanAt = 0; return; } beanAt ||= Date.now(); e.innerHTML = beanSVG((Date.now() - beanAt) / 1000); }, 33);
+// 게임 설명 화면은 움직이는 그림으로 보여 준다
+setInterval(() => playShow([...document.querySelectorAll('.page:not([hidden])')]), 33);
 // 페이지 넘기기: 버튼, 키보드 화살표, 휴대폰 옆으로 밀기
 const P = [...document.querySelectorAll('.page')]; let cur = 0;
 const go = n => {
