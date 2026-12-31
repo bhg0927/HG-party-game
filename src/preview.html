@@ -8,69 +8,94 @@
 <style>
 /*CSS*/
 /* ---------- 초안 페이지 ---------- */
-html{background:#12382d;scroll-behavior:smooth;scroll-padding-top:16px;height:auto}
-body{height:auto;overflow:visible;overflow-x:clip;background:#12382d;color:#fffaf0;font-size:17px;line-height:1.6;color-scheme:dark;word-break:keep-all}
-.wrap{max-width:1180px;margin:auto;padding:0 18px}
-.hero{background:var(--clay);padding:0 0 26px}
-.hero .wrap{max-width:1000px}
-.hero .shot{border:0}
-.hero .wrap>h1,.day h2,.info h2,.need h2{font:400 34px/1.15 Han,var(--body);letter-spacing:0;text-shadow:none}
-.hero .wrap>h1{margin-top:20px;font-size:clamp(30px,6vw,46px)}
-.hero p{max-width:40em;margin-top:10px}
-.day{padding:44px 0 10px}
-.day ol{list-style:none;padding:0;margin-top:18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:2px 28px}
-.day a,.day li>span{display:flex;gap:14px;padding:11px 0;border-bottom:1px solid #ffffff2e;color:inherit;text-decoration:none;min-height:44px}
-.day a:hover{color:var(--ball)}
-.day b{color:var(--ball);font-variant-numeric:tabular-nums;font-weight:700}
-.day li>span{opacity:.7}
-.game{padding:44px 0;display:grid;gap:20px 40px;align-items:center}
-@media(min-width:900px){.game{grid-template-columns:minmax(0,1.75fr) minmax(0,1fr)}.game:nth-child(even) .shotbox{order:2}.game:nth-child(even){grid-template-columns:minmax(0,1fr) minmax(0,1.75fr)}}
-.shot{display:block;position:relative;width:100%;aspect-ratio:16/9;padding:0;border-radius:10px;overflow:hidden;background:var(--clay);cursor:pointer}
-.shot:hover{background:var(--clay)}
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column;height:100dvh;background:#12382d;color:#fffaf0;font-size:17px;line-height:1.6;color-scheme:dark;word-break:keep-all}
+#pages{flex:1;min-height:0;display:block;position:relative;padding:0}
+.page{position:absolute;inset:0;overflow-y:auto;display:flex;padding:20px 24px;touch-action:pan-y}
+.page[hidden]{display:none}
+.page>div{width:100%;max-width:1400px;margin:auto}
+.info h1,.info h2,.page>div>h2{font:400 clamp(28px,4vw,42px)/1.2 Han,var(--body);letter-spacing:0;text-shadow:none}
+.page.need{background:var(--dark)}
+.view{display:grid;gap:16px 40px;align-items:center}
+.view>*{min-width:0}
+.shotbox{width:min(100%,calc((100dvh - 180px)*16/9));margin:auto}
+@media(min-width:700px){.view{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)}}
+.shot{display:block;position:relative;width:100%;aspect-ratio:16/9;padding:0;border:0;border-radius:10px;overflow:hidden;background:var(--clay)}
+button.shot{cursor:pointer}.shot:hover{background:var(--clay)}
 .steps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.steps button{min-height:44px;padding:8px 16px;background:#0c281f;color:#fffaf0;font-size:16px}
+.steps button{min-height:44px;padding:8px 14px;background:#0c281f;color:#fffaf0;font-size:16px}
 .steps button[aria-pressed=true]{background:var(--ball);color:#1d1512}
-.info h2 small{display:block;font:700 16px var(--body);color:var(--ball);margin-bottom:8px}
-.game dl{margin:16px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px}
-.game dt{color:#b9d3c6}.game dd{margin:0}
-.need{background:var(--dark);padding:44px 0 60px;margin-top:30px}
-.need ul{padding:0;list-style:none;margin:18px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:2px 28px}
-.need li{padding:10px 0;border-bottom:1px solid #ffffff2e}
+.info small{display:block;font:700 16px var(--body);color:var(--ball);margin-bottom:6px}
+.info p{margin-top:12px}
+.info dl{margin:14px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px}
+.info dt{color:#b9d3c6}.info dd{margin:0}
+.list{list-style:none;padding:0;margin:18px 0 0;columns:2 340px;column-gap:48px}
+.list li{break-inside:avoid}
+@media(min-width:700px) and (min-height:600px){.list{font-size:21px}.list li>*{padding:13px 0}}
+@media(max-height:500px){.shotbox{width:min(100%,calc((100dvh - 200px)*16/9))}.page{padding:10px 20px;font-size:15px}.info h1,.info h2,.page>div>h2{font-size:24px}.list{margin-top:6px}.list li>*{padding:4px 0;min-height:40px}.info p,.info dl{margin-top:8px}.nav{padding-top:5px;padding-bottom:calc(5px + env(safe-area-inset-bottom))}.nav button{min-height:44px}}
+.list li>*{display:flex;gap:14px;width:100%;padding:9px 0;border:0;border-bottom:1px solid #ffffff2e;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;justify-content:flex-start;min-height:44px}
+.list button{cursor:pointer}.list button:hover{background:none;color:var(--ball)}
+.list b{color:var(--ball);min-width:4.2em;font-weight:700}
+.list span{opacity:.7}.need .list span{opacity:1}
 .need p{margin-top:22px;font-size:15px;color:#d9c5b9}
-:focus-visible{outline:3px solid var(--ball);outline-offset:3px}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+.nav{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:10px 24px calc(10px + env(safe-area-inset-bottom));background:#0c281f}
+.nav button{min-height:52px;padding:8px 26px;font-size:18px;font-weight:700;background:#1f5142;color:#fffaf0;justify-self:start}
+.nav #next{background:var(--ball);color:#1d1512;justify-self:end}
+.nav button:disabled{visibility:hidden}
+.nav output{font-variant-numeric:tabular-nums;font-weight:700}
+@media(max-width:699px){.view{gap:12px}.steps{gap:6px}.steps button{padding:8px 10px;font-size:15px}.info dl{margin-top:8px;gap:3px 14px}.page{padding:14px 16px}.page.upper>div{margin-top:0}.nav{padding-left:16px;padding-right:16px}body{font-size:16px}.list{margin-top:10px}.list li>*{padding:7px 0}}
+:focus-visible{outline:3px solid var(--ball);outline-offset:-3px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
 <body>
-<header class="hero"><div class="wrap">
-  <div class="shot" style="cursor:default"><div class="stage" id="cover"></div></div>
-  <h1>1월 9일 밤, 청팀 대 백팀 7게임</h1>
-  <p>팀 뽑기부터 시상까지 약 80분. 게임이 무엇인지 모르는 채로 대표부터 뽑고, 그다음 게임을 공개합니다. 화면을 누르면 다음 장면으로 넘어갑니다.</p>
-  <p><b>참가자에게는 비밀입니다. 진행을 돕는 분에게만 공유해 주세요.</b> 화면 속 이름과 문제는 예시입니다.</p>
-</div></header>
-<main class="wrap" style="display:block">
-  <section class="day"><h2>진행 순서 (현장에서 바뀔 수 있음)</h2><ol id="day"></ol></section>
-  <div id="games"></div>
+<main id="pages">
+  <section class="page" id="start"><div class="view">
+    <div class="shotbox"><div class="shot"><div class="stage" id="cover"></div></div></div>
+    <div class="info"><h1>1월 9일 밤, 청팀 대 백팀 7게임</h1>
+    <p>팀 뽑기부터 시상까지 약 80분. 게임이 무엇인지 모르는 채로 대표부터 뽑고, 그다음 게임을 공개합니다.</p>
+    <p><b>참가자에게는 비밀입니다. 진행을 돕는 분에게만 공유해 주세요.</b> 화면 속 이름과 문제는 예시입니다.</p></div>
+  </div></section>
+  <section class="page" id="order"><div><h2>진행 순서 (현장에서 바뀔 수 있음)</h2><ol class="list" id="day"></ol></div></section>
+  <section class="page need" id="items"><div><h2>준비물</h2><ul class="list">
+    <li><span>노트북, 충전기, HDMI 케이블</span></li><li><span>블루투스 스피커</span></li><li><span>테니스 라켓 2자루, 테니스공 2개</span></li><li><span>콩 60개, 나무젓가락 4벌, 접시 6개</span></li><li><span>우승 상품</span></li>
+  </ul><p>예시 인물 사진: 위키미디어 공용, 퍼블릭 도메인</p></div></section>
 </main>
-<section class="need"><div class="wrap"><h2>준비물</h2><ul>
-  <li>노트북, 충전기, HDMI 케이블</li><li>블루투스 스피커</li><li>테니스 라켓 2자루, 테니스공 2개</li><li>콩 60개, 나무젓가락 4벌, 접시 6개</li><li>우승 상품</li>
-</ul><p>예시 인물 사진: 위키미디어 공용, 퍼블릭 도메인</p></div></section>
+<nav class="nav" aria-label="페이지 넘기기"><button id="prev">이전</button><output id="count"></output><button id="next">다음</button></nav>
 <script>
 {
 const G = /*SCENES*/[];
 const DAY = /*DAY*/[];
 const $ = i => document.getElementById(i);
 $('cover').innerHTML = /*COVER*/'';
-$('day').innerHTML = DAY.map(([t, n, id]) => `<li>${id ? `<a href="#${id}"><b>${t}</b>${n}</a>` : `<span><b>${t}</b>${n}</span>`}</li>`).join('');
-$('games').innerHTML = G.map((g, i) => `<section class="game" id="${g.id}"><div class="shotbox"><button class="shot" data-g="${i}" aria-label="${g.title} 화면, 누르면 다음 장면"><span class="stage" id="s${i}"></span></button>
+$('day').innerHTML = DAY.map(([t, n, id]) => `<li>${id ? `<button data-go="${id}"><b>${t}</b>${n}</button>` : `<span><b>${t}</b>${n}</span>`}</li>`).join('');
+$('items').insertAdjacentHTML('beforebegin', G.map((g, i) => `<section class="page upper" id="${g.id}"><div class="view"><div class="shotbox"><button class="shot" data-g="${i}" aria-label="${g.title} 화면, 누르면 다음 장면"><span class="stage" id="s${i}"></span></button>
   <div class="steps">${g.scenes.map((s, k) => `<button data-g="${i}" data-k="${k}">${s[0]}</button>`).join('')}</div></div>
-  <div class="info"><h2><small>${g.when}</small>${g.title}</h2><dl>${g.info.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div></section>`).join('');
+  <div class="info"><h2><small>${g.when}</small>${g.title}</h2><dl>${g.info.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div></div></section>`).join(''));
+// 게임 안의 장면
 const at = G.map(() => 0);
 const show = (i, k) => { at[i] = k; $('s' + i).innerHTML = G[i].scenes[k][1]; document.querySelectorAll(`.steps [data-g="${i}"]`).forEach((b, j) => b.setAttribute('aria-pressed', j === k)); };
 G.forEach((g, i) => show(i, g.start));
-document.addEventListener('click', e => { const b = e.target.closest('button[data-g]'); if (!b) return; const i = +b.dataset.g; show(i, b.dataset.k ? +b.dataset.k : (at[i] + 1) % G[i].scenes.length); });
+// 페이지 넘기기: 버튼, 키보드 화살표, 휴대폰 옆으로 밀기
+const P = [...document.querySelectorAll('.page')]; let cur = 0;
+const go = n => {
+  cur = Math.max(0, Math.min(P.length - 1, n));
+  P.forEach((p, i) => p.hidden = i !== cur); P[cur].scrollTop = 0;
+  $('count').textContent = `${cur + 1} / ${P.length}`; $('prev').disabled = !cur; $('next').disabled = cur === P.length - 1;
+  try { history.replaceState(null, '', '#' + P[cur].id); } catch {}
+};
+$('prev').onclick = () => go(cur - 1); $('next').onclick = () => go(cur + 1);
+document.addEventListener('click', e => {
+  const d = e.target.closest('[data-go]'); if (d) return go(P.indexOf($(d.dataset.go)));
+  const b = e.target.closest('button[data-g]'); if (!b) return; const i = +b.dataset.g; show(i, b.dataset.k ? +b.dataset.k : (at[i] + 1) % G[i].scenes.length);
+});
+document.addEventListener('keydown', e => { const n = { ArrowRight: cur + 1, PageDown: cur + 1, ArrowLeft: cur - 1, PageUp: cur - 1, Home: 0, End: P.length - 1 }[e.key]; if (n !== undefined && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); go(n); } });
+let sx = null, sy;
+$('pages').addEventListener('touchstart', e => { sx = e.touches.length === 1 ? e.touches[0].clientX : null; sy = e.touches[0].clientY; }, { passive: true });
+$('pages').addEventListener('touchend', e => { if (sx === null) return; const x = e.changedTouches[0].clientX - sx, y = e.changedTouches[0].clientY - sy; sx = null; if (Math.abs(x) > 50 && Math.abs(x) > Math.abs(y) * 1.5) go(cur + (x < 0 ? 1 : -1)); }, { passive: true });
 const fit = () => document.querySelectorAll('.stage').forEach(s => s.style.transform = `scale(${s.parentElement.clientWidth / 1920})`);
-const ro = new ResizeObserver(fit); document.querySelectorAll('.shot').forEach(x => ro.observe(x)); fit();
+const ro = new ResizeObserver(fit); document.querySelectorAll('.shot').forEach(x => ro.observe(x));
+const from = () => go(Math.max(0, P.findIndex(p => '#' + p.id === location.hash))); addEventListener('hashchange', from); from(); fit();
 }
 </script>
 </body>
