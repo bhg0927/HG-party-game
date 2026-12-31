@@ -34,7 +34,7 @@ TV가 안 되면 **한 화면 모드**를 누른다. 이때 정답은 화면에 
 - 노트북이 절전으로 꺼지지 않게 충전기를 꽂고 절전 시간을 늘려 둔다.
 
 ## 수정
-`src/`를 고친 뒤 `python3 build.py`를 실행하면 `오락관.html`이 다시 만들어진다. `node preview.js`는 공유용 `초안.html`을 만든다. 인물 사진의 출처와 이용 조건은 `src/faces/faces.json`에 있다. 글꼴은 Black Han Sans(SIL OFL, `src/font/LICENSE.txt`).
+`src/`를 고친 뒤 `python3 build.py`를 실행하면 `오락관.html`이 다시 만들어진다. `node preview.js`는 공유용 `초안.html`을 만든다. 인물 사진의 출처와 이용 조건은 `src/faces/faces.json`에 있고, 일부 사진은 얼굴이 크게 보이게 잘랐다. 글꼴은 Black Han Sans(SIL OFL, `src/font/LICENSE.txt`).
 
 ## 초안 페이지 인터넷에 올리기
 
