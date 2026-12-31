@@ -35,3 +35,9 @@ TV가 안 되면 **한 화면 모드**를 누른다. 이때 정답은 화면에 
 
 ## 수정
 `src/`를 고친 뒤 `python3 build.py`를 실행하면 `오락관.html`이 다시 만들어진다. `node preview.js`는 공유용 `초안.html`을 만든다. 인물 사진의 출처와 이용 조건은 `src/faces/faces.json`에 있다. 글꼴은 Black Han Sans(SIL OFL, `src/font/LICENSE.txt`).
+
+## 초안 페이지 인터넷에 올리기
+
+1. `python3 build.py && node preview.js web` 을 실행하면 `docs/index.html`이 만들어진다. 올리면(push) 1~2분 뒤 사이트에 반영된다.
+2. 처음 한 번만: GitHub 저장소 Settings → Pages → Source `Deploy from a branch` → 브랜치 선택, 폴더 `/docs` → Save.
+3. 주소: https://bhg0927.github.io/HG-party-game/

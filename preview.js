@@ -4,7 +4,8 @@ const fs = require('fs'), path = require('path'), { chromium } = require('playwr
 const at = f => path.join(__dirname, f);
 (async () => {
   const faces = JSON.parse(fs.readFileSync(at('src/faces/faces.json'))).filter(f => f.sample).map(f => [f.name, 'data:image/jpeg;base64,' + fs.readFileSync(at('src/faces/' + f.file)).toString('base64')]);
-  const local = fs.existsSync(at('local/행사.json')) ? JSON.parse(fs.readFileSync(at('local/행사.json'))).event : '우당탕 오락관';
+  const web = process.argv[2] === 'web'; // 인터넷 공개용: 행사 이름을 넣지 않고 docs/index.html로 저장
+  const local = web ? '테니스 야유회' : fs.existsSync(at('local/행사.json')) ? JSON.parse(fs.readFileSync(at('local/행사.json'))).event : '우당탕 오락관';
   const b = await chromium.launch(), p = await b.newPage();
   await p.goto('file://' + at('오락관.html'));
   const out = await p.evaluate(([faces, event]) => {
@@ -39,5 +40,6 @@ const at = f => path.join(__dirname, f);
   const day = out.games.map(g => [g.when, g.title, g.id]); day.splice(5, 0, ['약 5분', '쉬는 시간', '']); day.push(['약 5분', '최종 발표와 시상', '']);
   let h = fs.readFileSync(at('src/preview.html'), 'utf8');
   for (const [k, v] of [['/*CSS*/', css], ['%TITLE%', local], ['/*SCENES*/[]', js(out.games)], ['/*DAY*/[]', js(day)], ["/*COVER*/''", js(out.cover)]]) h = h.replace(k, () => v);
-  fs.writeFileSync(at('초안.html'), h); console.log('완료: 초안.html', Math.round(h.length / 1024), 'KB');
+  const file = web ? 'docs/index.html' : '초안.html';
+  fs.writeFileSync(at(file), web ? h.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="robots" content="noindex,nofollow">') : h); console.log('완료: ' + file, Math.round(h.length / 1024), 'KB');
 })();
