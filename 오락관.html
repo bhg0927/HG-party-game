@@ -627,8 +627,58 @@ function unisonShow(T){
   return o+lab(785,470,'팀원: TV를 등지고 앉기',(t>=6&&t<9.2)||peek)+lab(1460,560,'대표 4명: 한 글자씩 동시에',t>1&&t<6)+foot('통과는 2번까지');
 }
 
+/* ===== 앞뒤 두 글자 ===== */
+// 아래 세 게임의 예시(단어, 인물, 노래)는 실제 문제 목록에 없는 것만 쓴다
+const RED='#ffb09c';
+const qt=(x,y,c,o={})=>{const q=c==='?';return `<g transform="translate(${x} ${y}) scale(${(o.s??1)*(o.fx??1)} ${o.s??1})"><rect x="-112" y="-124" width="224" height="260" rx="26" fill="${D}"/><rect x="-112" y="-134" width="224" height="256" rx="26" fill="${q?'#3a1a11':o.f||W}" stroke="${D}" stroke-width="7"/>${txt(0,58,q?170:176,c,q?Y:D)}</g>`};
+// 문제 카드. ans(0~1): 물음표가 뒤집히며 답이 나온다
+const quiz4=(x,y,w,back,ans,f=Y,s=1)=>[...w].map((c,i)=>{const hid=back?i<2:i>1,k=hid?ans:1;return qt(x+(i-1.5)*252*s,y,hid&&k<.5?'?':c,{s,fx:hid?Math.max(.04,Math.abs(1-2*k)):1,f:hid?f:W})}).join('');
+const cheer=[[-120,-385],[120,-385]],think=[[-92,-115],[50,-262]];
+function pairShow(T){
+  const Q=[['역지사지',0],['동분서주',1],['다다익선',0],['주객전도',1],['일취월장',0,1],['막상막하',1]],P=1.75,L=P*6+1.6,t=T%L,i=Math.min(5,Math.floor(t/P)),u=t-i*P,end=t>P*6,[w,back,bad]=Q[i],said=u>.65;
+  const cnt=Q.slice(0,i+(said||end?1:0)).filter(q=>!q[2]).length,sec=Math.max(0,Math.round(120*(1-t/(P*6))));
+  let o=txt(118,160,66,'앞 두 글자, 뒤 두 글자',W,'start')+pill(end?'끝!':Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'))+txt(1800,160,66,'최대 40문제!',Y,'end')+FLOOR;
+  const inn=end?1:st(u,0,.2);
+  o+=`<g transform="translate(${(1-inn)*260} 0)" opacity="${inn}">`+quiz4(660,500,w,back,end?1:st(u,.8,.3),bad?RED:Y)+`<g>${txt(660+(back?252:-252),330,64,back?'뒤 두 글자!':'앞 두 글자!',W)}</g></g>`;
+  o+=guy({x:1500,y:912-(said&&!bad?Math.abs(Math.sin((u-.65)*6))*20:0),s:1.2,look:said?0:-1,mouth:end?'smile':said?(bad?'sad':'open'):'flat',hands:end?cheer:said&&!bad?[[-92,-115],[105,-395]]:think});
+  if(said&&!end)o+=bubble(1500,345,80,bad?'어…':(back?w.slice(0,2):w.slice(2))+'!',st(u,.65,.1),bad?W:Y);
+  if(said)o+=txt(660,752,84,bad?'땡! 바로 다음':'딩동댕!',bad?RED:Y);
+  o+=`<rect x="1662" y="560" width="150" height="170" rx="24" fill="${D}" stroke="${W}" stroke-width="7"/>${txt(1737,680,110,cnt,Y)}${txt(1737,780,44,'맞힌 수',W)}`;
+  return o+foot('앞이 나올지 뒤가 나올지는 아무도 모름 · 틀리면 바로 다음 문제');
+}
+
+/* ===== 인물 퀴즈 ===== */
+// 실제 문제에 없는 예시 인물
+const PIC={
+ 산타클로스:`<rect x="-150" y="-190" width="300" height="380" fill="#9fd0e8"/><path d="M-130 190Q-120 80 0 80Q120 80 130 190Z" fill="#d8352a" stroke="${D}" stroke-width="7"/><circle cy="-10" r="82" fill="${SK}" stroke="${D}" stroke-width="7"/><path d="M-84 0Q-96 128 0 132Q96 128 84 0Q44 34 0 26Q-44 34 -84 0Z" fill="#fff" stroke="${D}" stroke-width="7"/><path d="M-84 -48Q-60 -160 60 -150Q120 -130 118 -66Q90 -96 74 -50Z" fill="#d8352a" stroke="${D}" stroke-width="7"/><circle cx="118" cy="-58" r="22" fill="#fff" stroke="${D}" stroke-width="7"/><rect x="-96" y="-68" width="190" height="38" rx="19" fill="#fff" stroke="${D}" stroke-width="7"/><circle cx="-26" cy="-8" r="8" fill="${D}"/><circle cx="26" cy="-8" r="8" fill="${D}"/><circle cy="14" r="13" fill="#ff9d7a" stroke="${D}" stroke-width="5"/><path d="M-14 50q14 14 28 0" fill="none" stroke="${D}" stroke-width="7" stroke-linecap="round"/>`,
+ 눈사람:`<rect x="-150" y="-190" width="300" height="380" fill="#6f8fc9"/><circle cy="110" r="100" fill="#fff" stroke="${D}" stroke-width="7"/><circle cy="-36" r="74" fill="#fff" stroke="${D}" stroke-width="7"/><path d="M-56 -92H56M-38 -96V-158H38V-96Z" fill="${D}" stroke="${D}" stroke-width="16" stroke-linejoin="round"/><circle cx="-24" cy="-48" r="8" fill="${D}"/><circle cx="24" cy="-48" r="8" fill="${D}"/><path d="M0 -34L46 -20L0 -14Z" fill="#ff8a3c" stroke="${D}" stroke-width="5"/><path d="M-66 28Q0 58 66 28" fill="none" stroke="#d8352a" stroke-width="24"/><circle cy="90" r="8" fill="${D}"/><circle cy="126" r="8" fill="${D}"/>`,
+ 로빈후드:`<rect x="-150" y="-190" width="300" height="380" fill="#ffd76a"/><path d="M-110 190Q-100 90 0 90Q100 90 110 190Z" fill="#3a8f4a" stroke="${D}" stroke-width="7"/><circle cy="6" r="86" fill="#ffd9b0" stroke="${D}" stroke-width="7"/><path d="M-92 -34Q-60 -150 40 -148Q86 -90 92 -34Z" fill="#3a8f4a" stroke="${D}" stroke-width="7"/><path d="M-104 -34H104" stroke="${D}" stroke-width="22" stroke-linecap="round"/><path d="M30 -128Q80 -170 100 -168Q80 -130 44 -108Z" fill="#fff" stroke="${D}" stroke-width="6"/><circle cx="-30" cy="0" r="9" fill="${D}"/><circle cx="26" cy="0" r="9" fill="${D}"/><path d="M-4 30H8" stroke="${D}" stroke-width="28" stroke-linecap="round"/><path d="M-4 30H8" stroke="#ffd9b0" stroke-width="15" stroke-linecap="round"/><path d="M-22 58q20 16 40 0" fill="none" stroke="${D}" stroke-width="7" stroke-linecap="round"/>`};
+const pic=(x,y,n,s=1,rot=0)=>`<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><rect x="-172" y="-212" width="344" height="424" rx="14" fill="${D}" transform="translate(0 12)"/><rect x="-172" y="-212" width="344" height="424" rx="14" fill="${W}" stroke="${D}" stroke-width="7"/><svg x="-150" y="-190" width="300" height="380" viewBox="-150 -190 300 380">${PIC[n]}</svg></g>`;
+function faceShow(T){
+  const L=12.6,t=T%L,win=Math.floor(T/L)%2,Q=['산타클로스','눈사람','로빈후드'],lane=(x,c,ink,nm,p,a,ok,w)=>{const u=t-a,on=u>=0&&u<4.8,P=.8,i=Math.min(5,Math.max(0,Math.floor(u/P))),v=u-i*P,cn=u<0?0:ok.slice(0,Math.min(6,i+(v>.4?1:0))).filter(Boolean).length,end=t>10.6,sec=Math.max(0,Math.round(90*(1-cl(u/4.8)))),n=Q[(i+(x>900?1:0))%3];
+    return `<rect x="${x}" y="222" width="837" height="728" rx="34" fill="#7c3f27" stroke="${end&&w?Y:on?W:D}" stroke-width="${end&&w?14:on?10:7}"/><g opacity="${on||end||u<0&&x===108?1:.6}"><rect x="${x+30}" y="250" width="200" height="110" rx="20" fill="${c}" stroke="${D}" stroke-width="6"/>${txt(x+130,331,72,nm,ink)}<rect x="${x+607}" y="250" width="200" height="110" rx="24" fill="${D}"/>${txt(x+707,331,80,sec+'초',Y)}${on?pic(x+230,620,n,1,-3):`<g transform="translate(${x+230} 620) rotate(-3)"><rect x="-172" y="-212" width="344" height="424" rx="14" fill="${D}" stroke="${W}" stroke-width="7"/>${txt(0,70,200,u<0?'?':cn,Y)}${u>=0?txt(0,150,56,'명',W):''}</g>`}${guy({...p,x:x+620,y:925-(on&&v>.4&&ok[i]||end&&w?Math.abs(Math.sin(t*8))*18:0),s:1.12,look:on&&v<.4?-1:0,mouth:on&&v>.4?(ok[i]?'open':'sad'):end?(w?'open':'sad'):'smile',hands:end&&w?cheer:rest()})}${on&&v>.4?bubble(x+590,458,54,ok[i]?n+'!':'땡!',1,ok[i]?Y:RED):''}</g>`};
+  const A=[1,1,0,1,1,1],B=[1,0,1,0,1,0];
+  return txt(118,160,66,'이 사람 누구?',W,'start')+txt(1800,160,60,'한 명씩 90초!',Y,'end')+lane(108,BL,'#fff','청팀',{hair:H1},.6,win?B:A,!win)+lane(975,W,D,'백팀',{shirt:W,hair:H2,long:true},5.6,win?A:B,!!win)+foot('가위바위보로 이긴 사람이 한국 인물과 해외 인물 중 고르기 · 틀리면 바로 다음');
+}
+
+/* ===== 노래 맞히기 ===== */
+const note=(x,y,s,c=Y)=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M14 0V-88L66 -102V-16" fill="none" stroke="${D}" stroke-width="22" stroke-linejoin="round"/><path d="M14 0V-88L66 -102V-16" fill="none" stroke="${c}" stroke-width="11" stroke-linejoin="round"/><ellipse cx="0" cy="2" rx="22" ry="17" fill="${c}" stroke="${D}" stroke-width="6"/><ellipse cx="52" cy="-14" rx="22" ry="17" fill="${c}" stroke="${D}" stroke-width="6"/></g>`;
+const speaker=(x,y,on,t)=>{const b=on?1+Math.abs(Math.sin(t*9))*.07:1;return `<g transform="translate(${x} ${y}) scale(${b})"><rect x="-115" y="-300" width="230" height="300" rx="28" fill="#1d1512" stroke="${D}" stroke-width="7"/><circle cy="-108" r="78" fill="#4a352d" stroke="${on?Y:W}" stroke-width="9"/><circle cy="-108" r="30" fill="${on?Y:'#1d1512'}"/><circle cy="-236" r="36" fill="#4a352d" stroke="${on?Y:W}" stroke-width="7"/></g>`+(on?[0,1,2,3].map(i=>{const q=(t*.7+i*.25)%1,d=i%2?1:-1;return `<g opacity="${1-q}">${note(x-20+d*(90+q*170),y-290-q*170+Math.sin(q*9+i)*14,.95,i%2?Y:W)}</g>`}).join(''):'')};
+const crowd=(t,f)=>[[230,0],[430,0],[630,0],[1290,1],[1490,1],[1690,1]].map(([x,w],i)=>{const hair=[H1,H2,'#6b6460','#7a3b1c',H2,H1][i],long=[0,1,0,1,0,0][i],o=f(i)||{};return guy({x,y:905-(o.j||0),s:1,shirt:w?W:BL,hair,long:!!long,look:w?-.8:.8,mouth:'smile',hands:rest(),...o})}).join('');
+const UP=[[-92,-115],[84,-420]];
+function songShow(T){
+  const S=[0,3.6,6.6,9.8],L=13.4,t=T%L,k=S.filter(a=>t>=a).length-1,u=t-S[k],win=Math.floor(T/L)%2,me=win?3:2,bx=win?1290:630,ot=win?1:4,ox=win?430:1490;
+  let o=cap(t,S[k],['전원 참여! 전주 듣기','알면 바로 손 들기!','제목을 맞히면 1점!','틀리면 상대 팀 기회!'][k])+dots(k,4)+FLOOR+speaker(960,860,k===0,t);
+  o+=crowd(t,i=>k===0?{j:Math.abs(Math.sin(t*5+i*.4))*12,look:i<3?.8:-.8}:k===1?(i===me?{hands:UP,mouth:'open',look:0,j:u<1?Math.abs(Math.sin(u*8))*22:0}:u>.7&&i===ot?{hands:UP,mouth:'flat'}:{}):k===2?(i===me?{mouth:'open',look:0}:(i<3)===(me<3)&&u>1?{hands:[[-105,-385],[105,-385]],mouth:'open',look:0,j:Math.abs(Math.sin(u*7+i))*16}:{}):(i===me?{mouth:u>.9?'sad':'open',look:0}:i===ot&&u>1.5?{hands:UP,mouth:'open',look:0}:{}));
+  if(k===1&&u>.4)o+=bubble(bx+(win?10:-10),420,60,'저요!',st(u,.4,.12),Y);
+  if(k===1&&u>1.2)o+=txt(960,420,72,'먼저 든 사람!',W);
+  if(k===2){o+=bubble(bx+(win?60:-60),425,62,'곰 세 마리!',st(u,.2,.12),Y);if(u>1)o+=`<g transform="translate(960 430) scale(${st(u,1,.2)})">${txt(0,30,150,'+1',Y)}</g>`}
+  if(k===3){o+=bubble(bx+(win?40:-40),425,62,'학교종?',st(u,.2,.12),u>.9?RED:W);if(u>.9)o+=txt(960,420,120,'땡!',RED);if(u>1.5)o+=bubble(ox,425,62,'저요!',st(u,1.5,.12),Y)}
+  return o+foot('노래 8곡 · 사회자가 지목한 사람만 답하기');
+}
+
 const wrap=f=>t=>`<svg viewBox="0 0 1920 1080" style="position:absolute;inset:0;width:100%;height:100%">${f(t)}</svg>`;
-return {unison:wrap(unisonShow),bean:wrap(beanShow),mime:wrap(mimeShow),racket:wrap(racketShow)};
+return {pair:wrap(pairShow),face:wrap(faceShow),song:wrap(songShow),unison:wrap(unisonShow),bean:wrap(beanShow),mime:wrap(mimeShow),racket:wrap(racketShow)};
 })();
 // 설명 화면이 떠 있는 동안 여러 화면(노트북, TV)을 같은 순간으로 움직인다
 let showAt = 0;
