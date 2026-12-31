@@ -6,8 +6,8 @@ const KEY = 'orakgwan-v1';
 const GAMES = {
   pair: { title: '앞 두 글자, 뒤 두 글자', kind: 'turn', sec: 120, turns: 2, pass: 0, quota: 20, need: 1, sample: '역지사지',
     ask: ['책을 가장 많이 읽을 것 같은 사람', '카톡 답장이 가장 빠른 사람', '학교 다닐 때 공부를 제일 잘했을 것 같은 사람', '말이 가장 빠른 사람'],
-    rules: ['팀 대표 1명이 TV 앞에 서기', '앞 두 글자를 보고 뒤 두 글자 바로 외치기', '한 팀에 20문제! 틀리면 그 문제는 땡, 맞힌 개수가 점수'],
-    script: '역지? 사지! 조코? 비치! 이렇게 뒤 두 글자를 말하면 됩니다. 기회는 문제마다 한 번! 틀리면 바로 다음 문제로 넘어갑니다. 모두 20문제예요!', prep: '없음' },
+    rules: ['팀 대표 1명이 TV 앞에 서기', '앞이나 뒤 두 글자를 보고 나머지 두 글자 외치기', '한 팀에 20문제! 틀리면 그 문제는 땡, 맞힌 개수가 점수'],
+    script: '앞 두 글자가 나오면 뒤를, 뒤 두 글자가 나오면 앞을 말하면 됩니다. 역지? 사지! 서주? 동분! 언제 뒤집힐지는 저도 몰라요. 다른 답도 네 글자로 말이 되면 정답, 판단은 제가 합니다. 기회는 문제마다 한 번! 틀리면 바로 다음 문제로 넘어갑니다. 모두 20문제예요!', prep: '없음' },
   unison: { title: '이구동성', kind: 'turn', sec: 60, turns: 4, pass: 2, need: 4, sample: '테니스장',
     ask: ['목소리가 가장 큰 사람', '노래방에서 마이크를 안 놓을 것 같은 사람', '오늘 가장 신난 사람', '단체 사진에서 늘 가운데 있는 사람'],
     rules: ['대표 4명이 나와 네 글자를 한 글자씩 맡기', '하나 둘 셋! 동시에 외치기', '나머지 팀원은 자리에 앉아 TV를 등지고 맞히기'],
@@ -49,7 +49,7 @@ const CATS = { kr: '한국 인물', world: '해외 인물' };
 const faceCat = g => turnTeam(g) === g.first ? g.cat1 : g.cat1 === 'kr' ? 'world' : 'kr';
 const inCat = c => n => KR.includes(n) === (c === 'kr');
 const facesLeft = g => Object.keys(FACES).filter(n => inCat(faceCat(g))(n) && !(S.used.face || []).includes(n)).length;
-const POOLS = { pair: '앞뒤 두 글자 (네 글자만)', unison: '이구동성 (네 글자만)', mime: '몸으로 말해요', bomb: '시한폭탄 주제', song: '노래', cho: '결승 초성', mission: '비밀 미션' };
+const POOLS = { pair: '앞 두 글자 공개 (네 글자만)', pairb: '뒤 두 글자 공개 (네 글자만)', unison: '이구동성 (네 글자만)', mime: '몸으로 말해요', bomb: '시한폭탄 주제', song: '노래', cho: '결승 초성', mission: '비밀 미션' };
 DATA.face = Object.keys(FACES).join('\n');
 
 /* ---------- 상태와 저장 ---------- */
@@ -280,14 +280,17 @@ const rep = (g, t) => repsOf(g.id, t).join(' · ');
 const gameNo = () => S.log.length + 1;
 const nth = g => Math.floor(g.turn / 2) + 1;
 const four = x => [...x].length === 4;
+// 앞뒤 두 글자: 순서는 무작위지만 뒤 두 글자가 나오는 문제 수(30%)는 두 팀이 같다
+const mixDirs = n => shuffle(Array.from({ length: n }, (_, i) => i < Math.round(n * .3)));
 function nextWord(g) {
   g.prev = g.word; g.wordNo = (g.wordNo || 0) + 1; g.type = g.id;
   if (g.id === 'mix') {
     g.type = ['pair', 'cho', 'face'][(g.got.length + g.skip.length) % 3];
     if (g.type === 'cho') { const p = draw('cho').split('|').map(x => x.trim()); g.cat = p[0]; g.word = p[1] || ''; }
     else g.word = draw(g.type, g.type === 'pair' ? four : null);
-  } else if (g.id === 'face') g.word = draw('face', inCat(faceCat(g)));
-  else g.word = draw(g.id, g.id === 'unison' || g.id === 'pair' ? four : null);
+  } else if (g.id === 'pair') { g.back = !!(g.dirs || [])[g.got.length + g.skip.length]; g.word = draw(g.back ? 'pairb' : 'pair', four); }
+  else if (g.id === 'face') g.word = draw('face', inCat(faceCat(g)));
+  else g.word = draw(g.id, g.id === 'unison' ? four : null);
   if (GAMES[g.id].hide) { g.shown = true; g.until = Date.now() + GAMES[g.id].hide * 1000; }
 }
 function newRound(g) {
@@ -323,7 +326,7 @@ const ACT = {
     } else if (g.phase === 'choose') return toast('이긴 팀이 고른 분야를 눌러 주세요');
     else if (g.phase === 'ready') {
       snd.go();
-      { g.phase = 'play'; g.word = ''; g.prev = ''; g.got = []; g.skip = []; g.pass = cfg(g.id, 'pass'); setT(cfg(g.id, 'sec'), true); nextWord(g); }
+      { g.phase = 'play'; g.word = ''; g.prev = ''; g.got = []; g.skip = []; g.pass = cfg(g.id, 'pass'); if (g.id === 'pair') g.dirs = mixDirs(cfg(g.id, 'quota')); setT(cfg(g.id, 'sec'), true); nextWord(g); }
     } else if (g.phase === 'play') ACT.ok();
     else if (g.phase === 'end') { g.turn++; S.t = null; if (g.turn >= (g.limit || cfg(g.id, 'turns'))) { g.phase = 'result'; snd.fan(); } else g.phase = 'ready'; }
     else if (g.phase === 'q' && g.id === 'song') playSong(cfg('song', 'clip'));
@@ -449,10 +452,10 @@ const confetti = () => '<div class="confetti">' + Array.from({ length: 40 }, (_,
 const topbar = (l, m, r) => `<div class="top"><span>${l}</span><span class="mid">${m}</span><span>${r}</span></div>`;
 const rawbar = (g, m) => topbar(`청팀 ${g.raw.b}`, m, `백팀 ${g.raw.w}`);
 const full = (h, c = '') => `<div class="full ${c}">${h}</div>`;
-const pairTiles = w => `<div class="tiles pop">${[...w].map((c, i) => i < 2 ? `<div>${esc(c)}</div>` : '<div class="q">?</div>').join('')}</div>`;
+const pairTiles = (w, back) => `<div class="tiles pop">${[...w].map((c, i) => i < 2 !== !!back ? `<div>${esc(c)}</div>` : '<div class="q">?</div>').join('')}</div>`;
 const photo = n => `<img class="photo" alt="인물 사진" src="${FACES[n] || ''}">`;
 const tiles = w => `<div class="tiles pop">${[...w].map((c, i) => `<div>${esc(c)}<i>${i + 1}번</i></div>`).join('')}</div>`;
-const wordView = (id, w) => id === 'unison' ? tiles(w) : id === 'pair' ? pairTiles(w) : id === 'face' ? photo(w) : id === 'cho' ? `<div class="word ${wsize(w)} pop">${esc(chosung(w))}</div>` : `<div class="word ${wsize(w)} pop">${esc(w)}</div>`;
+const wordView = (id, w, back) => id === 'unison' ? tiles(w) : id === 'pair' ? pairTiles(w, back) : id === 'face' ? photo(w) : id === 'cho' ? `<div class="word ${wsize(w)} pop">${esc(chosung(w))}</div>` : `<div class="word ${wsize(w)} pop">${esc(w)}</div>`;
 
 function stageHTML() {
   const g = S.g;
@@ -499,7 +502,7 @@ function gameHTML(g) {
     if (g.phase === 'end') return rawbar(g, G.title) + full(`<div class="vs">${tag(tt)}<h2>${G.quota ? `${g.got.length} / ${g.got.length + g.skip.length} 정답` : `${g.got.length}개 성공`}</h2></div><div class="txt"${g.got.length > 10 ? ` style="font-size:${g.got.length > 20 ? 36 : 44}px"` : ''}>${g.got.map(esc).join(' · ') || '다음엔 할 수 있다!'}</div>`, 'under');
     if (g.id === 'face') return topbar(`${T[tt]} ${g.got.length}개`, '<span class="clock"></span>', CATS[faceCat(g)]) + full(`<div class="facebox">${photo(g.word)}<div><h2>누구?</h2>${g.prev ? `<div class="txt" style="opacity:.85">${g.hit ? '딩동댕!' : '땡!'} 방금 사진: ${esc(g.prev)}</div>` : ''}</div></div>`, 'under') + '<div class="barwrap"><div class="bar"></div></div>';
     const hid = G.hide && !g.shown;
-    return topbar(`${T[tt]} ${g.got.length}개`, `<span class="clock"></span>`, G.quota ? `${g.got.length + g.skip.length + 1} / ${cfg(g.id, 'quota')}번` : `통과 ${g.pass}번 남음`) + full(hid ? '<div class="shh">쉿! 몸으로 전달 중</div>' : `${g.type === 'cho' ? `<div class="sub">${esc(g.cat)}</div>` : ''}${wordView(g.type, g.word)}${g.prev && (g.id === 'pair' || g.id === 'mix') && g.type !== 'face' ? `<div class="txt" style="opacity:.85">${G.quota ? (g.hit ? '딩동댕!' : '땡! 정답은') : '방금 문제:'} ${esc(g.prev)}</div>` : ''}`, 'under') + '<div class="barwrap"><div class="bar"></div></div>';
+    return topbar(`${T[tt]} ${g.got.length}개`, `<span class="clock"></span>`, G.quota ? `${g.got.length + g.skip.length + 1} / ${cfg(g.id, 'quota')}번` : `통과 ${g.pass}번 남음`) + full(hid ? '<div class="shh">쉿! 몸으로 전달 중</div>' : `${g.type === 'cho' ? `<div class="sub">${esc(g.cat)}</div>` : ''}${wordView(g.type, g.word, g.back)}${g.prev && (g.id === 'pair' || g.id === 'mix') && g.type !== 'face' ? `<div class="txt" style="opacity:.85">${G.quota ? (g.hit ? '딩동댕!' : '땡! 정답은') : '방금 문제:'} ${esc(g.prev)}</div>` : ''}`, 'under') + '<div class="barwrap"><div class="bar"></div></div>';
   }
   const rd = `${g.round + 1}번째 ${g.kind === 'quiz' ? '문제' : '판'}`;
   if (g.kind === 'timed') {
