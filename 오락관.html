@@ -489,10 +489,10 @@ const T = { b: '청팀', w: '백팀' }, other = t => t === 'b' ? 'w' : 'b';
 const KEY = 'orakgwan-v1';
 
 const GAMES = {
-  pair: { title: '앞 두 글자, 뒤 두 글자', kind: 'turn', sec: 120, turns: 2, pass: 0, quota: 20, need: 1, sample: '역지사지',
+  pair: { title: '앞 두 글자, 뒤 두 글자', kind: 'turn', sec: 120, turns: 2, pass: 0, quota: 40, need: 1, sample: '역지사지',
     ask: ['책을 가장 많이 읽을 것 같은 사람', '카톡 답장이 가장 빠른 사람', '학교 다닐 때 공부를 제일 잘했을 것 같은 사람', '말이 가장 빠른 사람'],
-    rules: ['팀 대표 1명이 TV 앞에 서기', '앞이나 뒤 두 글자를 보고 나머지 두 글자 외치기', '한 팀에 20문제! 틀리면 그 문제는 땡, 맞힌 개수가 점수'],
-    script: '앞 두 글자가 나오면 뒤를, 뒤 두 글자가 나오면 앞을 말하면 됩니다. 역지? 사지! 서주? 동분! 언제 뒤집힐지는 저도 몰라요. 다른 답도 네 글자로 말이 되면 정답, 판단은 제가 합니다. 기회는 문제마다 한 번! 틀리면 바로 다음 문제로 넘어갑니다. 모두 20문제예요!', prep: '없음' },
+    rules: ['팀 대표 1명이 TV 앞에 서기', '앞이나 뒤 두 글자를 보고 나머지 두 글자 외치기', '2분 동안 최대 40문제! 틀리면 그 문제는 땡, 맞힌 개수가 점수'],
+    script: '앞 두 글자가 나오면 뒤를, 뒤 두 글자가 나오면 앞을 말하면 됩니다. 역지? 사지! 서주? 동분! 언제 뒤집힐지는 저도 몰라요. 다른 답도 네 글자로 말이 되면 정답, 판단은 제가 합니다. 기회는 문제마다 한 번! 틀리면 바로 다음 문제로 넘어갑니다. 2분 동안 최대 40문제예요!', prep: '없음' },
   unison: { title: '이구동성', kind: 'turn', sec: 60, turns: 4, pass: 2, need: 4, sample: '테니스장',
     ask: ['목소리가 가장 큰 사람', '노래방에서 마이크를 안 놓을 것 같은 사람', '오늘 가장 신난 사람', '단체 사진에서 늘 가운데 있는 사람'],
     rules: ['대표 4명이 나와 네 글자를 한 글자씩 맡기', '하나 둘 셋! 동시에 외치기', '나머지 팀원은 자리에 앉아 TV를 등지고 맞히기'],
@@ -697,8 +697,8 @@ const rep = (g, t) => repsOf(g.id, t).join(' · ');
 const gameNo = () => S.log.length + 1;
 const nth = g => Math.floor(g.turn / 2) + 1;
 const four = x => [...x].length === 4;
-// 앞뒤 두 글자: 순서는 무작위지만 뒤 두 글자가 나오는 문제 수(30%)는 두 팀이 같다
-const mixDirs = n => shuffle(Array.from({ length: n }, (_, i) => i < Math.round(n * .3)));
+// 앞뒤 두 글자: 순서는 무작위지만 10문제마다 3문제씩 뒤 두 글자가 나와서 두 팀 조건이 같다
+const mixDirs = n => Array.from({ length: Math.ceil(n / 10) }, () => shuffle(Array.from({ length: 10 }, (_, i) => i < 3))).flat().slice(0, n);
 function nextWord(g) {
   g.prev = g.word; g.wordNo = (g.wordNo || 0) + 1; g.type = g.id;
   if (g.id === 'mix') {
