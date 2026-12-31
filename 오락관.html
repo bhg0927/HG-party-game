@@ -600,8 +600,35 @@ function racketShow(T){
   return o+foot('한 명씩 차례로 30초 동안 많이 튕기기');
 }
 
+/* ===== 이구동성 ===== */
+// 예시 단어 '무지개떡'은 실제 문제 목록에 없는 단어여야 한다
+const WD=[...'무지개떡'],RP=[{hair:H1},{hair:H2,long:true},{hair:'#6b6460'},{hair:'#7a3b1c',long:true}];
+const tile=(x,y,c,s=1,f=W,k=D)=>`<g transform="translate(${x} ${y}) scale(${s})"><rect x="-75" y="-82" width="150" height="164" rx="22" fill="#12060366" transform="translate(0 10)"/><rect x="-75" y="-82" width="150" height="164" rx="22" fill="${f}" stroke="${D}" stroke-width="7"/>${txt(0,42,118,c,k)}</g>`;
+const cup=[[-66,-262],[66,-262]],near=[[-62,-150],[62,-150]];
+// 앉아서 오른쪽(TV 반대쪽)을 보는 팀원
+const seat=(x,y,s,p)=>guy({x,y,s,...p})+`<rect x="${x-98*s}" y="${y-104*s}" width="${196*s}" height="${112*s}" rx="${18*s}" fill="#e2a765" stroke="${D}" stroke-width="7"/>`;
+const SEATP=[{hair:'#1d1512'},{hair:'#8a4a22',long:true},{hair:H1}];
+
+function unisonShow(T){
+  const L=11.4,t=T%L,cnt=t>1.6&&t<3.4,sh=t>=3.4&&t<6,v=t-3.4,ans=t>=7.2,peek=t>=9.2;
+  const n=Math.min(2,Math.floor((t-1.6)/.6)),RX=[1190,1370,1550,1730];
+  let o=txt(118,160,66,'이구동성',W,'start')+txt(1800,160,60,'60초 동안 많이 맞히기!',Y,'end')+FLOOR;
+  o+=tv(128,430,340,250,t>.4?'무지개떡':'',t>.4?(ans&&!peek?Y:W):'#1d1512',D,74);
+  SEATP.forEach((p,i)=>{const pk=peek&&i===0,me=ans&&!peek&&i===2;o+=seat(590+i*195,905,.9,{...p,look:pk?1-2*st(t,9.4,.3):1,mouth:me?'open':pk?'flat':ans?'smile':'flat',hands:me?[[-62,-150],[84,-400]]:near})});
+  RP.forEach((p,i)=>{const j=sh?Math.abs(Math.sin(v*7))*Math.max(0,1-v/2)*22:0;o+=guy({...p,x:RX[i],y:905-j,s:.9,look:-1,mouth:sh?'open':'smile',hands:sh?cup:near});
+    if(t>1&&!ans&&!sh)o+=tile(RX[i],440,WD[i],.82*st(t,1+i*.1,.2));
+    if(sh&&v<=.2)o+=tile(RX[i],428,WD[i],.95+.1*Math.max(0,1-v*2),Y)});
+  if(cnt)o+=`<g transform="translate(1460 300)"><rect x="-150" y="-72" width="300" height="126" rx="63" fill="${D}" stroke="${W}" stroke-width="7"/>${txt(0,28,92,['하나','둘','셋!'][n],Y)}</g>`;
+  if(sh||t>=6&&!ans){for(let i=0;i<4;i++){const q=ease(cl((v-.2)/1)),x=lerp(RX[i],[640,770,900,1010][i],q),y=lerp(428,[392,330,400,322][i],q);if(v>.2)o+=`<g transform="rotate(${[-14,12,9,-10][i]*q} ${x} ${y})">${tile(x,y,WD[i],.95-.4*q,Y)}</g>`}
+    if(v>1.6)o+=txt(560,440,80,'?',W)}
+  if(ans&&!peek)o+=bubble(960,400,76,'무지개떡!',st(t,7.2,.2),Y,D,30);
+  if(peek)o+=`<g transform="translate(590 410) scale(${st(t,9.7,.2)})">${X(0,0,46)}</g>`+(t>9.7?txt(960,300,84,'돌아보면 무효!',"#ffb09c"):'');
+  const lab=(x,w,s,hot)=>`<rect x="${x-w/2}" y="${884}" width="${w}" height="62" rx="31" fill="${hot?Y:D}"/>${txt(x,930,42,s,hot?D:W)}`;
+  return o+lab(785,470,'팀원: TV를 등지고 앉기',(t>=6&&t<9.2)||peek)+lab(1460,560,'대표 4명: 한 글자씩 동시에',t>1&&t<6)+foot('통과는 2번까지');
+}
+
 const wrap=f=>t=>`<svg viewBox="0 0 1920 1080" style="position:absolute;inset:0;width:100%;height:100%">${f(t)}</svg>`;
-return {bean:wrap(beanShow),mime:wrap(mimeShow),racket:wrap(racketShow)};
+return {unison:wrap(unisonShow),bean:wrap(beanShow),mime:wrap(mimeShow),racket:wrap(racketShow)};
 })();
 // 설명 화면이 떠 있는 동안 여러 화면(노트북, TV)을 같은 순간으로 움직인다
 let showAt = 0;
