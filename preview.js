@@ -39,7 +39,7 @@ const at = f => path.join(__dirname, f);
   const js = x => JSON.stringify(x).replace(/</g, '\\u003c'), css = fs.readFileSync(at('오락관.html'), 'utf8').match(/<style id="css">([\s\S]*?)<\/style>/)[1];
   const day = out.games.map(g => [g.when, g.title, g.id]); day.splice(5, 0, ['약 5분', '쉬는 시간', '']); day.push(['약 5분', '최종 발표와 시상', '']);
   let h = fs.readFileSync(at('src/preview.html'), 'utf8');
-  for (const [k, v] of [['/*CSS*/', css], ['/*PLAY*/', web ? '<a class="play" href="play.html">진행용 열기</a>' : ''], ['%TITLE%', local], ['/*SCENES*/[]', js(out.games)], ['/*DAY*/[]', js(day)], ["/*COVER*/''", js(out.cover)]]) h = h.replace(k, () => v);
+  for (const [k, v] of [['/*CSS*/', css], ['/*BEAN*/', fs.readFileSync(at('src/app.js'), 'utf8').match(/\/\*BEAN0\*\/([\s\S]*?)\/\*BEAN1\*\//)[1]], ['/*PLAY*/', web ? '<a class="play" href="play.html">진행용 열기</a>' : ''], ['%TITLE%', local], ['/*SCENES*/[]', js(out.games)], ['/*DAY*/[]', js(day)], ["/*COVER*/''", js(out.cover)]]) h = h.replace(k, () => v);
   const file = web ? 'docs/index.html' : '초안.html';
   fs.writeFileSync(at(file), web ? h.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="robots" content="noindex,nofollow">') : h); console.log('완료: ' + file, Math.round(h.length / 1024), 'KB');
 })();

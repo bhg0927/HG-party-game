@@ -23,7 +23,7 @@ const GAMES = {
   bean: { title: '젓가락 콩 옮기기', kind: 'timed', sec: 60, rounds: 3, win: true, best: true, need: 2, unit: '개',
     ask: ['라면을 가장 맛있게 끓일 것 같은 사람', '집이 제일 깨끗할 것 같은 사람', '가장 꼼꼼한 사람', '손재주가 좋은 사람'],
     rules: ['첫 번째 사람: 1번 접시의 콩을 2번 접시로', '두 번째 사람: 2번 접시의 콩을 3번 접시로', '60초 뒤 3번 접시에 콩이 많은 팀이 승리, 3판 2선승'],
-    script: '두 분이 동시에 움직입니다! 3번 접시에 들어간 콩만 셉니다. 손으로 잡은 콩은 무효예요.', prep: '콩 60개, 나무젓가락 4벌, 접시 6개 (팀당 3개)' },
+    script: '첫 번째 분은 1번에서 2번으로, 두 번째 분은 2번에서 3번으로! 두 분이 동시에 움직입니다! 60초 뒤 3번 접시에 들어간 콩만 셉니다. 손으로 잡은 콩은 무효예요. 3판 2선승입니다!', prep: '콩 60개, 나무젓가락 4벌, 접시 6개 (팀당 3개)' },
   song: { title: '전주 듣고 노래 맞히기', kind: 'quiz', rounds: 8, clip: 5,
     rules: ['대표 없이 전원 참여!', '노래 앞부분을 듣고 아는 사람이 손 들기', '먼저 든 사람이 제목을 맞히면 팀에 1점, 틀리면 상대 팀 기회'],
     script: '이번엔 전원 참여입니다! 제목을 알면 손부터 들어 주세요. 제가 지목한 분만 답할 수 있습니다. 맞힌 팀은 후렴 한 소절 불러 주시면 됩니다!', prep: '블루투스 스피커, 노래 파일 (없으면 휴대폰으로 재생)' },
@@ -485,11 +485,49 @@ function stageHTML() {
   }
   return full(PRESET.event ? `<div class="sub" style="font-size:84px">우당탕 오락관</div><h1 style="font-size:${PRESET.event.length > 12 ? 190 : 240}px;letter-spacing:0">${esc(PRESET.event)}</h1><div class="vs">${tag('b')}<span class="txt">대</span>${tag('w')}</div>` : `<div class="sub">테니스 동호회 1박 2일</div><h1>우당탕 오락관</h1><div class="vs">${tag('b')}<span class="txt">대</span>${tag('w')}</div>`);
 }
+/*BEAN0*/
+// 콩 옮기기 설명 애니메이션. t(초)의 장면을 SVG로 돌려준다. 12.2초마다 처음부터 반복하고, 점수는 예시다
+const beanSVG = (() => {
+  const W='#fffaf0',D='#2a120c',Y='#dcf53c',BL='#1f5fd6';
+  const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),lerp=(a,b,k)=>a+(b-a)*k,ease=k=>k<.5?2*k*k:1-2*(1-k)*(1-k);
+  const txt=(x,y,s,str,f=W,a='middle',o=1)=>`<text x="${x}" y="${y}" font-size="${s}" fill="${f}" text-anchor="${a}" opacity="${o}">${str}</text>`;
+  const bean=(x,y,s=1,r=0)=>`<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><ellipse rx="27" ry="21" fill="#f0c04a" stroke="${D}" stroke-width="5"/><ellipse cx="-8" cy="-7" rx="8" ry="5" fill="#fff3c4"/></g>`;
+  // 콩이 접시에 놓이는 자리: 아래층부터 쌓인다
+  const TOP=[[0,0],[-48,-28],[46,-34],[-44,34],[48,30],[0,-62],[0,62],[-88,0],[88,-2],[-80,-56],[80,-58],[-78,58],[80,56]];
+  // 한 번 옮기는 동작. u: 0~1. 집기 → 옮기기 → 놓기 → 돌아오기
+  const GRAB=.16,DROP=.62;
+  function tip(u,a,b,h){
+    let x,y,held=u>=GRAB&&u<DROP,open;
+    if(u<GRAB){const k=u/GRAB;x=a.x;y=a.y-(1-ease(k))*70;open=1-cl((k-.6)/.4)}
+    else if(u<DROP){const k=ease((u-GRAB)/(DROP-GRAB));x=lerp(a.x,b.x,k);y=lerp(a.y,b.y,k)-Math.sin(k*Math.PI)*h-(k>.9?0:0);open=0}
+    else{const k=ease((u-DROP)/(1-DROP));x=lerp(b.x,a.x,k);y=lerp(b.y,a.y-70,k)-Math.sin(k*Math.PI)*h*.5;open=cl((u-DROP)/.06)}
+    return{x,y,held,open};
+  }
+  // n번 반복: 출발 접시에서 나간 수, 도착 접시에 들어온 수
+  function run(t,P,n){const c=Math.floor(t/P),on=t>=0&&c<n,u=on?t/P-c:0;return{on,u,out:t<0?0:Math.min(n,c+(on&&u>=GRAB?1:0)),inn:t<0?0:Math.min(n,c+(on&&u>=DROP?1:0))}}
+
+  function lane(y,col,ink,name,a,b,start,win,end){
+    const X=[520,900,1280],n=[start-a.out,1+a.inn-b.out,b.inn];
+    const pl=X.map((x,i)=>`<circle cx="${x}" cy="${y+8}" r="136" fill="#12060355"/><circle cx="${x}" cy="${y}" r="134" fill="${i===2?Y:W}" stroke="${D}" stroke-width="7"/><circle cx="${x}" cy="${y}" r="104" fill="${i===2?'#c5dd2c':'#e8dccb'}"/>${TOP.slice(0,n[i]).map(([p,q],k)=>bean(x+p*.9,y+q*.9,.92,k*53%90)).join('')}<circle cx="${x-112}" cy="${y-104}" r="36" fill="${D}"/>${txt(x-112,y-86,48,i+1)}`).join('');
+    const hand=(r,i,side)=>{const T=r.on?tip(r.u,{x:X[i],y},{x:X[i+1],y},46):{x:X[i]+150,y,held:false,open:.7};const hx=T.x+side*30,hy=T.y+90,g=7+T.open*20,s=k=>`<line x1="${hx+k*8+side*8}" y1="${hy+30}" x2="${T.x+k*g}" y2="${T.y}" stroke="${D}" stroke-width="19" stroke-linecap="round"/><line x1="${hx+k*8+side*8}" y1="${hy+30}" x2="${T.x+k*g}" y2="${T.y}" stroke="#e2a765" stroke-width="10" stroke-linecap="round"/>`;
+      return (T.held?bean(T.x,T.y,1.05,15):'')+s(-1)+s(1)+`<circle cx="${hx+side*4}" cy="${hy+14}" r="38" fill="#ffd9b0" stroke="${D}" stroke-width="7"/><rect x="${hx-34+side*8}" y="${hy+38}" width="76" height="42" rx="18" fill="${col}" stroke="${D}" stroke-width="7"/>`};
+    return [`<rect x="108" y="${y-176}" width="1704" height="352" rx="34" fill="#7c3f27" stroke="${D}" stroke-width="7"/><rect x="140" y="${y-62}" width="200" height="124" rx="20" fill="${col}" stroke="${D}" stroke-width="6"/>${txt(240,y+26,76,name,ink)}${pl}<g>${win?`<rect x="1470" y="${y-150}" width="320" height="300" rx="30" fill="${D}" stroke="${Y}" stroke-width="9"/>`:''}${txt(1630,y+(end&&win?20:46),150,n[2]+'개',win?Y:W)}${end&&win?txt(1630,y+110,72,'승리!',W):''}</g>`,end?'':hand(a,0,-1)+hand(b,1,1)];
+  }
+  function sceneC(t){
+    const g=t-.6,T=8.2,end=t>9.1,ab=run(g,.86,9),bb=run(g-.55,.9,8),aw=run(g,1.14,7),bw=run(g-.7,1.25,5);
+    const sec=Math.round(60*(1-cl(g/T)));
+    const L=lane(396,BL,'#fff','청팀',ab,bb,10,end,end),R=lane(776,W,D,'백팀',aw,bw,10,false,end);
+    return `<rect x="780" y="78" width="360" height="118" rx="59" fill="${D}"/>${txt(960,168,104,end?'끝!':sec+'초',Y)}${txt(118,160,66,'젓가락 콩 옮기기',W,'start')}${txt(1800,160,60,'3번 접시만 점수!',Y,'end')}`+L[0]+R[0]+L[1]+R[1]+txt(960,1002,46,'첫 번째 사람 1번 → 2번 · 두 번째 사람 2번 → 3번 · 손으로 잡으면 무효',W);
+  }
+  return t => `<svg viewBox="0 0 1920 1080" style="position:absolute;inset:0;width:100%;height:100%">${sceneC(t % 12.2)}</svg>`;
+})();
+/*BEAN1*/
 function gameHTML(g) {
   const G = GAMES[g.id], tt = turnTeam(g);
   if (g.phase === 'pick') return topbar(`${gameNo()}번째 게임`, '', '게임은 비밀') + full(`<div class="sub" style="font-size:76px">각 팀에서</div>${(g.ask || '').trim() ? `<div class="word" style="font-size:${g.ask.length > 22 ? 100 : 130}px;line-height:1.25;text-wrap:balance">${esc(g.ask)}</div>` : ''}<div class="vs"><span class="tag" style="background:var(--ball);color:var(--dark)">${cfg(g.id, 'need')}명</span><h2>나와 주세요!</h2></div>${['b', 'w'].some(t => rep(g, t)) ? `<div class="vs">${['b', 'w'].map(t => rep(g, t) ? `<span class="tag ${t}" style="font-size:54px;padding:10px 34px 14px">${esc(rep(g, t))}</span>` : '').join('')}</div>` : ''}`, 'under');
   if (g.phase === 'intro') {
     if (g.sample) return topbar(G.title, '연습 문제', '') + full(wordView(g.id, G.sample), 'under');
+    if (g.id === 'bean') return `<div class="beanshow">${beanSVG(0)}</div>`;
     return full(`<h2>${G.title}</h2><ul class="rules">${G.rules.map(r => `<li>${r}</li>`).join('')}</ul>`);
   }
   if (g.phase === 'result') {
@@ -611,6 +649,13 @@ function drawStage() {
   if (h !== lastStage) { $('#stage').innerHTML = h; lastStage = h; }
   if (tvOpen()) { const e = tv.document.getElementById('stage'); if (tv.lastStage !== h) { e.innerHTML = h; tv.lastStage = h; } }
 }
+// 콩 옮기기 설명 화면이 떠 있는 동안 노트북과 TV 화면을 함께 움직인다
+let beanAt = 0;
+setInterval(() => {
+  const e = [document, ...(tvOpen() ? [tv.document] : [])].flatMap(d => [...d.querySelectorAll('.beanshow')]);
+  if (!e.length) { beanAt = 0; return; }
+  beanAt ||= Date.now(); const h = beanSVG((Date.now() - beanAt) / 1000); e.forEach(x => x.innerHTML = h);
+}, 33);
 function render() {
   if (!(S.screen === 'game' && S.g && S.g.id === 'song' && (S.g.phase === 'q' || S.g.phase === 'a' || (ytChecking && S.g.phase === 'intro')))) stopSong();
   $('#yt').hidden = !(yt || ytP) || S.single || !(S.screen === 'game' && S.g && S.g.id === 'song');
